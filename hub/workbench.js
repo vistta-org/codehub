@@ -1418,7 +1418,7 @@ export function patchWorkbench(source, { onSkip } = {}) {
       /let ([\w$]+)=!!this\._context&&[\w$]+\(this\._context\.element\)&&this\._context\.element\.isComplete;if\(([\w$]+)\.isUsed\|\|\1\)\{this\._isSkipped=!0,this\.domNode\.classList\.add\("chat-question-carousel-used"\)/,
       "remote question card",
       // @ts-ignore
-      ([all, complete, card]) =>
+      ([all, , card]) =>
         all.replace(`.isComplete;`, `.isComplete&&!${card}.vchRemote;`),
     ),
   );

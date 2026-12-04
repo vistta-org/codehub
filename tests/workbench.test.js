@@ -207,10 +207,7 @@ suite("workbench patch", () => {
         storageRoot: "root",
         fileService: {
           watch: () => ({ dispose() {} }),
-          onDidFilesChange: (callback) => (
-            (watch = callback),
-            { dispose() {} }
-          ),
+          onDidFilesChange: () => ({ dispose() {} }),
           stat: async () => ({ etag: String(etag) }),
         },
         getIndexKey: (resource) => resource.toString(),

@@ -1147,7 +1147,7 @@ suite("harness", () => {
           this.prepared = prepared;
         }
         state = { get: () => this };
-        confirm = async (_) => {};
+        confirm = async () => {};
       }
       const revived = reviveHarnessApproval(card, Tool, env);
       assert.equal(
