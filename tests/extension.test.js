@@ -194,15 +194,15 @@ suite("IDE host extension", () => {
       "idePort",
       "logLevel",
       "workspaceTrust",
+      "chatOnly",
+      "experimentalHarness",
     ])
-      assert.ok(properties["codeHub." + key], key);
+      assert.equal(properties["codeHub." + key]?.scope, "application", `${key} must appear in the User tab`);
     assert.equal(properties["codeHub.serverPort"].default, 8181);
     assert.equal(properties["codeHub.serverPort"].maximum, 65535);
     assert.equal(properties["codeHub.startAtLogin"].ignoreSync, true);
-    assert.ok(
-      Object.values(properties).every((property) => property.scope === "application"),
-      "all settings must appear together in the User tab",
-    );
+    assert.equal(properties["codeHub.harness.allowedTools"].scope, "window");
+    assert.equal(properties["codeHub.harness.allowedTools"].restricted, true);
     assert.equal("codeHub.lanPort" in properties, false);
     assert.equal(host.values.get("hostName"), "Host");
   });
