@@ -33,9 +33,9 @@
     "@peculiar/x509": "^3.1.0",
     "@vistta/cli": "^1.3.0",
     "@vistta/fs": "^1.2.0",
-    "@vistta/js": "^0.0.1 || ^1.0.0-beta.0",
-    "@vistta/js-native": "^0.0.1 || ^1.0.0-beta.0",
-    "@vistta/ui": "^0.0.1 || ^1.0.0-beta.0",
+    "@vistta/js": "^1.0.0-beta.1",
+    "@vistta/js-native": "^1.0.0-beta.1",
+    "@vistta/ui": "^1.0.0-beta.1",
     "@vistta/utils": "^1.2.0",
     "qrcode": "^1.5.4",
     "reflect-metadata": "^0.2.2"
