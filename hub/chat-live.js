@@ -52,7 +52,7 @@ export class ChatLiveStore {
     return { ok: true };
   }
 
-  /** @param {string} id @param {{ turnId?: unknown }} body `turnId` is the running request */
+  /** @param {string} id @param {Parameters<typeof newApproval>[0] & { turnId?: unknown }} body `turnId` is the running request */
   requestApproval(id, body = {}) {
     this.heartbeat(id, { requestId: body.turnId });
     const live = this.#entry(id);

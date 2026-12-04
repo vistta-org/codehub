@@ -321,11 +321,13 @@ function hostOf(origin) {
   }
 }
 
+// Vistta exposes JSX props directly on component instances at runtime.
 /**
  * One VS Code tree row, sized for touch.
- * @extends {Component<{ icon: string, label: string, description?: string, tone?: string, depth?: number, chevron?: "open" | "closed", loading?: boolean, disabled?: boolean, onClick?: () => void }>}
+ * @typedef {{ icon: string, label: string, description?: string, tone?: string, depth?: number, chevron?: "open" | "closed", loading?: boolean, disabled?: boolean, onClick?: () => void }} RowProps
  */
-class Row extends Component {
+const RowComponent = /** @type {new (props: RowProps) => RowProps} */ (Component);
+class Row extends RowComponent {
   render() {
     return (
       <button
@@ -366,9 +368,10 @@ class Row extends Component {
 
 /**
  * A raw full-width button: icon and label centered on their own line.
- * @extends {Component<{ icon: string, label: string, tone?: string, loading?: boolean, disabled?: boolean, type?: "button" | "submit", onClick?: () => void }>}
+ * @typedef {{ icon: string, label: string, tone?: string, loading?: boolean, disabled?: boolean, type?: "button" | "submit", onClick?: () => void }} ToolProps
  */
-class Tool extends Component {
+const ToolComponent = /** @type {new (props: ToolProps) => ToolProps} */ (Component);
+class Tool extends ToolComponent {
   render() {
     return (
       <Button
@@ -389,9 +392,10 @@ class Tool extends Component {
 
 /**
  * A paired computer as a card: status, Chat and Open IDE, Projects (lazy), Forget.
- * @extends {Component<{ computer: import("./api.js").Computer, status?: { online: boolean, paired: boolean, ide?: string, error?: string }, busy: string, run: (key: string, task: () => Promise<unknown>) => Promise<void>, onRetry: () => void, onForget: () => void }>}
+ * @typedef {{ computer: import("./api.js").Computer, status?: { online: boolean, paired: boolean, ide?: string, error?: string }, busy: string, run: (key: string, task: () => Promise<unknown>) => Promise<void>, onRetry: () => void, onForget: () => void }} ComputerCardProps
  */
-class ComputerCard extends Component {
+const ComputerCardComponent = /** @type {new (props: ComputerCardProps) => ComputerCardProps} */ (Component);
+class ComputerCard extends ComputerCardComponent {
   expanded = true;
   projectsOpen = false;
   /** @type {{ name: string, path: string }[] | undefined} */

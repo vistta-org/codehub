@@ -796,7 +796,7 @@ suite("harness", () => {
       });
       store.append(id, turn.id, { writer, text: "Checking." });
       const fetch = hubFetch(store);
-      const env = { fetch, location: { origin: "http://127.0.0.1:8181" } };
+      const env = { fetch, atob, location: { origin: "http://127.0.0.1:8181" } };
       const callbacks = [];
       const row = (index) => ({
         kind: "toolInvocation",
@@ -986,6 +986,7 @@ suite("harness", () => {
       });
       const env = {
         fetch: hubFetch(store),
+        atob,
         location: { origin: "http://127.0.0.1:8181" },
       };
       const pollers = [];
@@ -1031,8 +1032,8 @@ suite("harness", () => {
       class Carousel {
         constructor(questions, allowSkip, resolveId) {
           Object.assign(this, { questions, allowSkip, resolveId });
-          this.completion = Promise.withResolvers();
-          this.completion.p = this.completion.promise;
+          const completion = Promise.withResolvers();
+          this.completion = { ...completion, p: completion.promise };
         }
       }
       const card = reviveHarnessApproval(parts[1], class {}, env, Carousel);
@@ -1077,7 +1078,7 @@ suite("harness", () => {
         id: "request_1",
       });
       const fetch = hubFetch(store);
-      const env = { fetch, location: { origin: "http://127.0.0.1:8181" } };
+      const env = { fetch, atob, location: { origin: "http://127.0.0.1:8181" } };
       const callbacks = [];
       const row = {
         kind: "toolInvocation",

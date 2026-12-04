@@ -180,7 +180,8 @@ suite("workbench patch", () => {
     let active = false;
     let owned = false;
     let poll;
-    let onDispose;
+    /** @type {(event: { sessionResources: { toString(): string }[] }) => void} */
+    let onDispose = () => assert.fail("No session disposal callback registered");
     const model = {
       sessionResource: { toString: () => "session" },
       requestInProgress: { get: () => active },
@@ -322,7 +323,10 @@ suite("workbench patch", () => {
 
   test("live chat saves a session as soon as a local request starts or finishes", async () => {
     let active = false;
-    let poll;
+    /** @type {() => void} */
+    let poll = () => {
+      assert.fail("No polling callback registered");
+    };
     const stored = [];
     const model = {
       sessionResource: { toString: () => "session" },
@@ -373,7 +377,10 @@ suite("workbench patch", () => {
     const posts = [];
     let active = true;
     let waiting = false;
-    let poll;
+    /** @type {() => void} */
+    let poll = () => {
+      assert.fail("No polling callback registered");
+    };
     const model = {
       sessionResource: resource,
       requestInProgress: { get: () => active && !waiting },

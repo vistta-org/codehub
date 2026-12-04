@@ -157,7 +157,7 @@ export function installHarnessLive(
  * @param {any} invocation the chat's tool invocation that waits for confirmation
  * @param {{ awaitConfirmation: Function, confirmWith: Function, executionConfirmedOrDenied: Function }} tools
  * @param {any} token
- * @param {{ fetch: typeof fetch, location: { origin: string }, setTimeout: Function }} [env]
+ * @param {{ fetch: typeof fetch, location: { origin: string }, setTimeout: Function, atob: typeof atob }} [env]
  */
 export async function awaitHarnessApproval(
   dto,
@@ -417,7 +417,7 @@ export function mirrorHarnessTools(request, tool, env = globalThis) {
  * @param {any} chat the chat service
  * @param {any} request
  * @param {any} carousel
- * @param {{fetch: typeof fetch, location: {origin: string}, setTimeout: Function}} [env]
+ * @param {{fetch: typeof fetch, location: {origin: string}, setTimeout: Function, atob: typeof atob}} [env]
  */
 export function shareHarnessQuestions(
   chat,
@@ -664,7 +664,8 @@ export function reviveHarnessApproval(
     );
     // Mirrored replies show as complete here; the patched widget keeps a remote card answerable anyway.
     card.vchRemote = true;
-    void card.completion.p.then(async ({ answers } = {}) => {
+    const completion = /** @type {Promise<{ answers?: Record<string, unknown> } | undefined>} */ (card.completion.p);
+    void completion.then(async ({ answers } = {}) => {
       try {
         const response = await env.fetch(
           new URL(`${approvals}/${approval.id}`, env.location.origin),
@@ -858,7 +859,12 @@ export function adoptLiveResponse(
  * Local sessions also share their live state through the hub (`/api/chat/live`): the window that
  * runs a reply reports it, and other windows show it as running and do not send into it.
  * @param {any} service
- * @param {Pick<typeof globalThis, "setInterval" | "clearInterval" | "setTimeout" | "clearTimeout">} [timers]
+ * @param {{
+ *   setInterval: (callback: () => void, delay: number) => number,
+ *   clearInterval: (handle: number) => void,
+ *   setTimeout: (callback: () => void, delay: number) => number,
+ *   clearTimeout: (handle: number) => void,
+ * }} [timers]
  * @param {any} [env] `fetch`, `location`, `atob` and the shared `__vchChatLive` cache; without `location`, no live state
  */
 export function installLiveChat(
