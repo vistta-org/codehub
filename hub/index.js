@@ -24,7 +24,9 @@ import { CodeServerLauncher } from "../core/runtime.js";
 import { Supervisor } from "../core/supervisor.js";
 import { resolveCertificate } from "../core/tls.js";
 import { authenticateWith, createRoutes, isLocalRequest, matchRoute } from "./api.js";
-import { extensionManifest, extensionScript } from "./extension.js";
+import { extensionManifest, extensionScript, harnessManifest, harnessScript } from "./extension.js";
+import { ChatLiveStore } from "./chat-live.js";
+import { HarnessStore } from "./harness.js";
 import { IdeProxy, isPublicAsset } from "./proxy.js";
 import { RemoteHosts } from "./remotes.js";
 import { createWorkbenchLoader } from "./workbench.js";
@@ -58,6 +60,8 @@ const APP_ICON = path.resolve(import.meta.dirname, "..", "assets", "icon.png");
  * @property {ExtensionManager} extensions
  * @property {DeviceStore} devices
  * @property {RemoteHosts} remotes
+ * @property {HarnessStore} harness
+ * @property {ChatLiveStore} chatLive
  * @property {() => { body: Buffer, etag: string, patched: boolean } | undefined} workbench
  * @property {IdeProxy} proxy
  * @property {string} dataDir
@@ -134,9 +138,12 @@ export async function startHub(options = {}) {
     logger,
   });
   extensions.installBuiltIn(extensionManifest, extensionScript);
+  extensions.installBuiltIn(harnessManifest, harnessScript);
 
   const devices = new DeviceStore(dataDir, { onChange: () => undefined });
   const remotes = new RemoteHosts(dataDir, { logger });
+  const harness = new HarnessStore(dataDir, { logger });
+  const chatLive = new ChatLiveStore();
 
   // LAN clients see a different host:port; the workbench hashes all of them as
   // the loopback one so workspace storage and chat sessions are shared.
@@ -159,6 +166,8 @@ export async function startHub(options = {}) {
     extensions,
     devices,
     remotes,
+    harness,
+    chatLive,
     workbench,
     proxy,
     dataDir,
@@ -569,6 +578,7 @@ export async function startHub(options = {}) {
           await close(listener);
         },
       ],
+      ["harness", () => harness.flush()],
       ["logs", () => (logger.close(), undefined)],
     ];
     for (const [name, task] of steps) {

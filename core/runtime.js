@@ -112,7 +112,8 @@ export class CodeServerLauncher {
         command: resolved.nodeBin ?? process.execPath,
         args,
         // code-server reads these from the environment; clear any inherited values.
-        env: { PASSWORD: "", HASHED_PASSWORD: "" },
+        // VCH_HUB_URL: the hub's trusted loopback API, for extensions in the IDE's Node extension host.
+        env: { PASSWORD: "", HASHED_PASSWORD: "", VCH_HUB_URL: `http://127.0.0.1:${config.server.port}` },
         cwd: this.runtimeDir,
         onStdout: (chunk) => logger.info("ide", chunk.toString().trim()),
         onStderr: (chunk) => logger.info("ide", chunk.toString().trim()),

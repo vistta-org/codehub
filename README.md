@@ -6,83 +6,6 @@
 powered by code-server. Run it on your computer or in Docker, then access your IDE
 through a browser, the desktop app, or the Android client.
 
-## Architecture
-
-The desktop app (Windows/Linux) runs the IDE locally and opens IDEs on paired
-computers; the Android app is a client only (it cannot run code-server's Node 24
-runtime). The hub backend manages the IDE, projects, extensions, pairing, LAN
-sharing and paired remote hosts; the IDE extension provides host management
-inside the IDE.
-
-```
-Each desktop (one app, both roles)
-  Desktop app (Tauri, js-native) ──► hub backend (Node, one TCP HTTP/HTTPS port)
-                                      ├─ HTTP  127.0.0.1:8181   always on, this computer only, trusted
-                                      ├─ HTTPS LAN:8181         only while sharing; paired devices only
-                                      ├─ /api/*                  management API (incl. /api/remotes)
-                                      ├─ /_vch/*                 pairing, tickets, host actions, IDE extension
-                                      ├─ /*                      proxy ⇢ code-server 127.0.0.1:8281 (HTTP + WS)
-                                      └─ 127.0.0.1:83xx          one relay per paired remote host ⇢ its HTTPS hub port
-Android client (client/, js-native)
-  pair (QR or address + 6-digit code) ⇢ pin the host's CA ⇢ device token ⇢ one-time ticket ⇢ IDE session cookie ⇢ IDE
-```
-
-- code-server always runs on loopback with `--auth none`; the hub is the only way in.
-- One TCP listener distinguishes HTTP from TLS on `server.port` (default `8181`).
-  Plain HTTP is accepted only from loopback peers; non-loopback HTTP is dropped.
-  HTTPS connections are accepted only while sharing is on. Stopping sharing closes
-  HTTPS sessions without disconnecting local HTTP or restarting the IDE.
-- Loopback HTTP is the trusted host interface: no tokens for local callers,
-  admin-level actions included. HTTPS accepts paired device tokens or the
-  signed IDE session cookie only — for the API **and** the proxied IDE (HTTP + WebSocket);
-  only the pairing page, PWA manifest and icons are public. Revoking a device ends both.
-- The desktop app talks to the loopback API through CORS (`tauri://localhost` origins
-  only) and reports itself with the `x-vch-request: 1` proof header for host actions.
-- Remote hosts (`hub/remotes.js`): the local hub pairs with another hub over HTTPS,
-  pins that host's local CA (trust on first use; the SHA-256 fingerprint is shown on
-  both sides, and a fingerprint in the pairing QR is checked), stores the device token
-  in `remotes.json` in the data folder, and serves the remote IDE from a loopback relay
-  that adds the token. The webview never sees the token and needs no TLS trust. Relays
-  accept only requests addressed to themselves and same-origin writes/WebSockets.
-
-## Getting started
-
-```powershell
-Set-Location .\codehub
-npm install
-npm run install-runtime   # downloads code-server + bundled extensions
-npm run cert              # creates/renews the local CA, prints the SHA-256 fingerprint
-npm start                 # hub on http://127.0.0.1:8181 (IDE autostarts)
-```
-
-`@vistta/*` dependencies use npm versions. `@vistta/js`, `@vistta/js-native` and
-`@vistta/ui` are not on npm yet, so inside the Vistta workspace link the local
-packages instead of a plain `npm install`:
-
-```powershell
-npm link ../packages/cli ../packages/console ../packages/css ../packages/datetime ../packages/fs ../packages/js ../packages/js-native ../packages/ui ../packages/utils
-```
-
-A checkout outside the workspace can't install until those three are published.
-
-Open `http://127.0.0.1:8181` in a browser: that is the IDE, proxied through the hub.
-The Code Hub extension uses the browser IDE's origin for status and host actions,
-including `localhost`, remote relays and LAN HTTPS sessions.
-To reuse a code-server installation elsewhere instead of downloading it, set
-`VCH_RUNTIME_DIR` to the absolute path of its `code-server` directory before
-`npm start` (for example, `$env:VCH_RUNTIME_DIR = 'C:\path\to\runtime\code-server'`
-in PowerShell).
-Useful scripts:
-
-| Command          | Purpose                                                                        |
-| ---------------- | ------------------------------------------------------------------------------ |
-| `npm start`      | Run the hub backend standalone.                                                |
-| `npm run server` | Run the hub with watching enabled (development).                               |
-| `npm run pair`   | Print the current pairing code and QR (pairing must be opened in the app/CLI). |
-| `npm run cert`   | Create/renew the local CA for LAN HTTPS.                                       |
-| `npm run import` | Import data from an old Open Code Hub install.                                 |
-| `npm test`       | Run the full backend test suite.                                               |
-
 ## Desktop app
 
 AI utility tasks, including commit-message generation, default to the selected
@@ -92,11 +15,25 @@ GitHub setup first. Explicit utility-model
 settings still take precedence; change `chat.byokUtilityModelDefault` to override
 this app default.
 
+**Agent Hub** (experimental, `codeHub.experimentalHarness`) adds Code Hub's
+own agent as a session type in the Chat's session picker. It runs on the host
+with the model you pick (Copilot, your own keys, Ollama…), and its sessions are
+stored by the hub, so every paired device lists them and can follow a running
+reply. See [docs/chat.md](docs/chat.md#phase-3-vistta-harness-spike-implemented-experimental).
+
 The app is just the IDE: a frameless window whose title bar is VS Code's own,
 with minimize/maximize/close and window dragging added by `hub/titlebar.js`
 (the hub adds it to the workbench page; it does nothing in a plain browser).
 The title bar and Welcome tab show the app icon (`assets/icon.png`, or
-`icon.png` in the data folder to override it).
+`icon.png` in the data folder to override it). The Code Hub extension's colour
+defaults remove the separator lines between the parts of the window (title bar,
+side bars, editor, panel, status bar, tabs and chat requests) and the accent line
+on the active tab. The editor, side bars and panel have rounded corners without
+an outline; only the activity bar has a faint outline, like the command center.
+This holds in both normal and compact density (the hub adds a small stylesheet,
+`hub/layout.css`, for compact, which VS Code otherwise draws square). Dragging a
+panel edge shows only a faint neutral line. Your own
+`workbench.colorCustomizations` replace these defaults.
 
 ![Desktop app: the IDE with the Welcome tab, Chat and the LAN status-bar item](docs/images/desktop-ide.png)
 
@@ -159,9 +96,11 @@ How the app runs the backend:
 
 - **Development** (`npm run dev`): one command starts the backend and IDE, waits
   for the IDE to become ready, then builds and opens the IDE window and
-  tray. Quitting the desktop app from the tray stops the backend started
-  by this command. Set `VCH_RUNTIME_DIR` if the runtime is outside `codehub/runtime`;
-  the script also detects the sibling `code-server/runtime` in this workspace.
+  tray. It builds the desktop executable without packaging an installer.
+  The desktop app uses the hub started by this command, even if a staged
+  installer payload is present.
+  Quitting the desktop app from the tray stops the backend started
+  by this command. Set `VCH_RUNTIME_DIR` if the runtime is outside `codehub/runtime`.
   `npm run server` remains available for running only the backend with watching.
 - **Bundled** (`npm run build:*`): `scripts/stage.js` stages
   `assets/`, `core/`, `hub/`, `scripts/`, `server.js`, its runtime `node_modules/` and the
@@ -199,21 +138,33 @@ address and code manually.
 `client/` is a client-only Android app styled like VS Code's side bar and
 welcome cards (Dark Modern colours with the logo orange as accent; the IDE gets the same accent by
 default through the Code Hub extension unless you set your own
-`workbench.colorCustomizations`). Under **Computers**, each computer this phone
+`workbench.colorCustomizations`). There are no separator lines or bottom bar:
+parts differ by background. Under **Computers**, each computer this phone
 paired with is a card that shows its IDE state (running, stopped, offline,
-unpaired). A reachable computer offers **Chat** and **Open IDE**, its
-**Projects** (each with its own chat button) and **Forget**. An unreachable or
-unpaired computer shows why, with **Retry**. Other errors appear as
-notifications that explain unreachable or untrusted computers and keep the
-native message as a detail. Pairing: on the computer turn on **Share on LAN**
-and choose **Pair a Device**, then on the phone **Scan QR Code** (a camera view
-with **Cancel**; checks the certificate fingerprint in the QR) or **Enter
-Address** (shows the fingerprint for you to compare).
+unpaired), then **Open IDE** and **Open Chat** as plain buttons side by side,
+**Projects** (expands to the list, each project with its own chat button) and
+**Forget**.
+An unreachable or unpaired computer shows why, with **Retry** and **Forget**.
+Other errors appear as notifications that explain unreachable or untrusted
+computers and keep the native message as a detail. Pairing: on the computer
+turn on **Share on LAN** and choose **Pair a Device**, then on the phone
+**Scan QR Code** (a camera view with **Cancel**; checks the certificate
+fingerprint in the QR) or **Enter Address** (shows the fingerprint for you to
+compare).
+
+<p>
+  <img src="docs/images/mobile-welcome.png" alt="Android app before pairing: Scan QR Code and Enter Address" width="200">
+  <img src="docs/images/mobile-computers.png" alt="A paired computer: running, with Open IDE and Open Chat side by side, Projects and Forget" width="200">
+  <img src="docs/images/mobile-projects.png" alt="Projects expanded, each with a chat button" width="200">
+  <img src="docs/images/mobile-chat.png" alt="Chat opens the computer's IDE with only its Chat visible" width="200">
+</p>
 
 **Chat** opens the computer's IDE with only its Chat visible: same sessions,
 models and agent tools as the desktop IDE, and the layout of other IDE windows
-does not change. See [docs/chat.md](docs/chat.md) for the design and the next
-phases.
+does not change. An open conversation stays live: messages and responses written
+by the host or another client appear without reloading, without replacing a
+request currently running on the phone. See [docs/chat.md](docs/chat.md) for the
+design and the next phases.
 
 ```powershell
 npm run client:android  # dev build on a connected device (adb)
@@ -233,13 +184,85 @@ barcode-scanner plugin (camera permission requested on first scan). The device
 token and pinned CA stay in the app's private storage; **Forget** asks the
 computer to revoke the device and deletes them.
 
+## Architecture
+
+The desktop app (Windows/Linux) runs the IDE locally and opens IDEs on paired
+computers; the Android app is a client only (it cannot run code-server's Node 24
+runtime). The hub backend manages the IDE, projects, extensions, pairing, LAN
+sharing and paired remote hosts; the IDE extension provides host management
+inside the IDE.
+
+```
+Each desktop (one app, both roles)
+  Desktop app (Tauri, js-native) ──► hub backend (Node, one TCP HTTP/HTTPS port)
+                                      ├─ HTTP  127.0.0.1:8181   always on, this computer only, trusted
+                                      ├─ HTTPS LAN:8181         only while sharing; paired devices only
+                                      ├─ /api/*                  management API (incl. /api/remotes)
+                                      ├─ /_vch/*                 pairing, tickets, host actions, IDE extension
+                                      ├─ /*                      proxy ⇢ code-server 127.0.0.1:8281 (HTTP + WS)
+                                      └─ 127.0.0.1:83xx          one relay per paired remote host ⇢ its HTTPS hub port
+Android client (client/, js-native)
+  pair (QR or address + 6-digit code) ⇢ pin the host's CA ⇢ device token ⇢ one-time ticket ⇢ IDE session cookie ⇢ IDE
+```
+
+- code-server always runs on loopback with `--auth none`; the hub is the only way in.
+- One TCP listener distinguishes HTTP from TLS on `server.port` (default `8181`).
+  Plain HTTP is accepted only from loopback peers; non-loopback HTTP is dropped.
+  HTTPS connections are accepted only while sharing is on. Stopping sharing closes
+  HTTPS sessions without disconnecting local HTTP or restarting the IDE.
+- Loopback HTTP is the trusted host interface: no tokens for local callers,
+  admin-level actions included. HTTPS accepts paired device tokens or the
+  signed IDE session cookie only — for the API **and** the proxied IDE (HTTP + WebSocket);
+  only the pairing page, PWA manifest and icons are public. Revoking a device ends both.
+- The desktop app talks to the loopback API through CORS (`tauri://localhost` origins
+  only) and reports itself with the `x-vch-request: 1` proof header for host actions.
+- Remote hosts (`hub/remotes.js`): the local hub pairs with another hub over HTTPS,
+  pins that host's local CA (trust on first use; the SHA-256 fingerprint is shown on
+  both sides, and a fingerprint in the pairing QR is checked), stores the device token
+  in `remotes.json` in the data folder, and serves the remote IDE from a loopback relay
+  that adds the token. The webview never sees the token and needs no TLS trust. Relays
+  accept only requests addressed to themselves and same-origin writes/WebSockets.
+
+## Getting started
+
+```powershell
+git clone https://git.vistta.org/vistta/codehub.git
+Set-Location .\codehub
+npm install               # every dependency, @vistta/* included, comes from npm
+npm run install-runtime   # downloads code-server + bundled extensions
+npm run cert              # creates/renews the local CA, prints the SHA-256 fingerprint
+npm start                 # hub on http://127.0.0.1:8181 (IDE autostarts)
+```
+
+Node 22 or newer is required.
+
+Open `http://127.0.0.1:8181` in a browser: that is the IDE, proxied through the hub.
+The Code Hub extension uses the browser IDE's origin for status and host actions,
+including `localhost`, remote relays and LAN HTTPS sessions.
+To reuse a code-server installation elsewhere instead of downloading it, set
+`VCH_RUNTIME_DIR` to the absolute path of its `code-server` directory before
+`npm start` (for example, `$env:VCH_RUNTIME_DIR = 'C:\path\to\runtime\code-server'`
+in PowerShell).
+Useful scripts:
+
+| Command          | Purpose                                                                        |
+| ---------------- | ------------------------------------------------------------------------------ |
+| `npm start`      | Run the hub backend standalone.                                                |
+| `npm run server` | Run the hub with watching enabled (development).                               |
+| `npm run pair`   | Print the current pairing code and QR (pairing must be opened in the app/CLI). |
+| `npm run cert`   | Create/renew the local CA for LAN HTTPS.                                       |
+| `npm run import` | Import data from an old Open Code Hub install.                                 |
+| `npm test`       | Run the full backend test suite.                                               |
+
 ## API overview
 
 Management API under `/api/*` (auth levels `public`/`device`/`local` per route;
 see `hub/api.js`): health/status, IDE lifecycle, projects, extensions, config,
 logs, devices/pairing, remote hosts (`GET /api/remotes`, `POST /api/remotes/pair`,
 `GET /api/remotes/:id/status`, `POST /api/remotes/:id/open`, `DELETE /api/remotes/:id`;
-this computer only, writes need the proof header) and `DELETE /api/device` (a paired
+this computer only, writes need the proof header), experimental harness sessions
+(`/api/harness/sessions…`, device level, writes need the proof header; see
+[docs/chat.md](docs/chat.md)) and `DELETE /api/device` (a paired
 device unpairs itself). Browser pairing `GET /pair?code=…` creates a device and
 sets its IDE session cookie directly. Native pairing handshake `POST /_vch/pair`
 (public; the 6-digit code is the credential), ticket exchange `POST /api/ide/ticket` +
@@ -275,13 +298,15 @@ hostname set `VCH_TLS_CERT` and `VCH_TLS_KEY` together.
 
 ```powershell
 npm test
-: Android client, config, devices, IDE extension, hub lifecycle, projects, router, tls, workbench
+: Android client, config, devices, harness, IDE extension, hub lifecycle, projects, router, tls, workbench
 ```
 
 The suite boots real hubs on free ports, exchanges real pairing codes over HTTP,
 starts the installed code-server runtime (checking the title-bar script and app
 icon on the real workbench page), toggles the HTTPS LAN listener, and pairs two
-hubs end to end through the remote-host relay.
+hubs end to end through the remote-host relay. Runtime tests use `runtime/`
+(`npm run install-runtime`); set `VCH_RUNTIME_ROOT_TEST` to test another one.
+Without a runtime they are skipped.
 
 ## Licence
 

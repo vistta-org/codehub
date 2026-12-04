@@ -368,6 +368,139 @@ export function createRoutes(hub) {
       who: WHO.local,
       handler: (request) => hub.remotes.remove(request.params.id),
     },
+    // --- harness sessions (experimental; the agent loop runs in the IDE client) --- //
+    { method: "GET", path: "/api/harness/sessions", who: WHO.device, handler: () => hub.harness.list() },
+    {
+      method: "POST",
+      path: "/api/harness/sessions",
+      who: WHO.device,
+      handler: (request) => (requireProof(request), hub.harness.create(request.body ?? {})),
+    },
+    {
+      method: "GET",
+      path: "/api/harness/sessions/:id",
+      who: WHO.device,
+      handler: (request) => hub.harness.get(request.params.id),
+    },
+    {
+      method: "DELETE",
+      path: "/api/harness/sessions/:id",
+      who: WHO.device,
+      handler: (request) => (requireProof(request), hub.harness.remove(request.params.id)),
+    },
+    {
+      method: "POST",
+      path: "/api/harness/sessions/:id/turns",
+      who: WHO.device,
+      handler: (request) => (requireProof(request), hub.harness.startTurn(request.params.id, request.body ?? {})),
+    },
+    {
+      method: "POST",
+      path: "/api/harness/sessions/:id/turns/:turn/chunks",
+      who: WHO.device,
+      handler: (request) => (
+        requireProof(request), hub.harness.append(request.params.id, request.params.turn, request.body ?? {})
+      ),
+    },
+    {
+      method: "POST",
+      path: "/api/harness/sessions/:id/turns/:turn/end",
+      who: WHO.device,
+      handler: (request) => (
+        requireProof(request), hub.harness.end(request.params.id, request.params.turn, request.body ?? {})
+      ),
+    },
+    {
+      method: "POST",
+      path: "/api/harness/sessions/:id/turns/:turn/heartbeat",
+      who: WHO.device,
+      handler: (request) => (
+        requireProof(request), hub.harness.heartbeat(request.params.id, request.params.turn, request.body ?? {})
+      ),
+    },
+    {
+      method: "POST",
+      path: "/api/harness/sessions/:id/approvals",
+      who: WHO.device,
+      handler: (request) => (requireProof(request), hub.harness.requestApproval(request.params.id, request.body ?? {})),
+    },
+    {
+      method: "POST",
+      path: "/api/harness/sessions/:id/turns/:turn/tools",
+      who: WHO.device,
+      handler: (request) => (
+        requireProof(request), hub.harness.mirrorTools(request.params.id, request.params.turn, request.body ?? {})
+      ),
+    },
+    {
+      method: "GET",
+      path: "/api/harness/sessions/:id/approvals/:approval",
+      who: WHO.device,
+      handler: (request) => hub.harness.getApproval(request.params.id, request.params.approval),
+    },
+    {
+      method: "POST",
+      path: "/api/harness/sessions/:id/approvals/:approval",
+      who: WHO.device,
+      handler: (request) => (
+        requireProof(request), hub.harness.answerApproval(request.params.id, request.params.approval, request.body ?? {})
+      ),
+    },
+    {
+      method: "DELETE",
+      path: "/api/harness/sessions/:id/approvals/:approval",
+      who: WHO.device,
+      handler: (request) => (
+        requireProof(request), hub.harness.clearApproval(request.params.id, request.params.approval)
+      ),
+    },
+    // --- Local chat live state (the reply runs in the window that sent it) --- //
+    {
+      method: "GET",
+      path: "/api/chat/live/:id",
+      who: WHO.device,
+      handler: (request) => hub.chatLive.get(request.params.id),
+    },
+    {
+      method: "POST",
+      path: "/api/chat/live/:id/heartbeat",
+      who: WHO.device,
+      handler: (request) => (requireProof(request), hub.chatLive.heartbeat(request.params.id, request.body ?? {})),
+    },
+    {
+      method: "POST",
+      path: "/api/chat/live/:id/end",
+      who: WHO.device,
+      handler: (request) => (requireProof(request), hub.chatLive.end(request.params.id, request.body ?? {})),
+    },
+    {
+      method: "POST",
+      path: "/api/chat/live/:id/approvals",
+      who: WHO.device,
+      handler: (request) => (requireProof(request), hub.chatLive.requestApproval(request.params.id, request.body ?? {})),
+    },
+    {
+      method: "GET",
+      path: "/api/chat/live/:id/approvals/:approval",
+      who: WHO.device,
+      handler: (request) => hub.chatLive.getApproval(request.params.id, request.params.approval),
+    },
+    {
+      method: "POST",
+      path: "/api/chat/live/:id/approvals/:approval",
+      who: WHO.device,
+      handler: (request) => (
+        requireProof(request), hub.chatLive.answerApproval(request.params.id, request.params.approval, request.body ?? {})
+      ),
+    },
+    {
+      method: "DELETE",
+      path: "/api/chat/live/:id/approvals/:approval",
+      who: WHO.device,
+      handler: (request) => (
+        requireProof(request), hub.chatLive.clearApproval(request.params.id, request.params.approval)
+      ),
+    },
     // --- host state for the IDE extension --------------------------------- //
     { method: "GET", path: "/_vch/state", who: WHO.local, handler: hostStateRoute },
     {
@@ -587,6 +720,10 @@ export function createRoutes(hub) {
   /** Custom request header defeats drive-by posts from other websites. */
   function requireHostProof(request) {
     if (!isLocalRequest(request)) throw forbidden();
+    requireProof(request);
+  }
+
+  function requireProof(request) {
     if (request.headers?.[PROOF_HEADER] !== "1") throw new AppError("Origin not allowed", 403, "cross_origin");
   }
 }

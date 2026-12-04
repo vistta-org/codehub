@@ -20,7 +20,7 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 const dataDir = path.join(os.tmpdir(), `vch-hub-${randomUUID()}`);
 const runtime = process.env.VCH_RUNTIME_ROOT_TEST
   ? path.resolve(process.env.VCH_RUNTIME_ROOT_TEST)
-  : path.join(ROOT, "..", "..", "code-server", "runtime");
+  : path.join(ROOT, "runtime");
 const hasRuntime = fs.existsSync(path.join(runtime, "code-server", "package.json"));
 
 /**
@@ -80,7 +80,8 @@ suite("hub lifecycle", () => {
       const extensionsDir = path.join(hub.dataDir, "ide", "extensions");
       const installed = JSON.parse(fs.readFileSync(path.join(extensionsDir, "extensions.json"), "utf8"));
       assert.ok(installed.some((entry) => entry.identifier.id === "vistta.code-hub"));
-      assert.ok(fs.existsSync(path.join(extensionsDir, "vistta.code-hub-0.1.4", "extension.js")));
+      assert.ok(fs.existsSync(path.join(extensionsDir, "vistta.code-hub-0.1.10", "extension.js")));
+      assert.ok(installed.some((entry) => entry.identifier.id === "vistta.code-hub-harness"));
       // devices: host-only endpoint works locally without tokens
       const devices = await request(`http://127.0.0.1:${hub.config.server.port}/api/devices`);
       assert.equal(devices.statusCode, 200);
@@ -88,6 +89,56 @@ suite("hub lifecycle", () => {
       await hub.stop();
     }
     await assert.rejects(() => request(`http://127.0.0.1:${hub.config.server.port}/api/health`));
+  });
+
+  test("harness sessions: writes need the proof header, LAN reads need a device credential", async () => {
+    const hub = await boot();
+    const base = `http://127.0.0.1:${hub.config.server.port}/api/harness/sessions`;
+    try {
+      const forged = await request(base, { method: "POST", headers: { "content-type": "application/json" }, body: {} });
+      assert.equal(forged.statusCode, 403);
+      await collect(forged);
+      const created = await request(base, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-vch-request": "1" },
+        body: { title: "Shared" },
+      });
+      assert.equal(created.statusCode, 200);
+      const { id } = JSON.parse(await collect(created));
+      const listed = JSON.parse(await collect(await request(base)));
+      assert.deepEqual(
+        listed.map((session) => [session.id, session.title]),
+        [[id, "Shared"]],
+      );
+      await hub.share(true);
+      const lan = await new Promise((resolve, reject) => {
+        const lanRequest = https.request(base.replace("http:", "https:"), { rejectUnauthorized: false }, resolve);
+        lanRequest.on("error", reject);
+        lanRequest.end();
+      });
+      await collect(lan);
+      assert.equal(lan.statusCode, 401);
+    } finally {
+      await hub.stop();
+    }
+  });
+
+  test("built-in extensions are reinstalled even if code-server marked them obsolete", async () => {
+    const savedDataDir = `${dataDir}-${randomUUID()}`;
+    const extensionsDir = path.join(savedDataDir, "ide", "extensions");
+    fs.mkdirSync(extensionsDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(extensionsDir, ".obsolete"),
+      JSON.stringify({ "vistta.code-hub-harness-0.0.2": true, "other.extension-1.0.0": true }),
+    );
+    const hub = await boot({ dataDir: savedDataDir });
+    try {
+      assert.deepEqual(JSON.parse(fs.readFileSync(path.join(extensionsDir, ".obsolete"), "utf8")), {
+        "other.extension-1.0.0": true,
+      });
+    } finally {
+      await hub.stop();
+    }
   });
 
   test("unknown API routes return JSON 404s, never the IDE proxy", async () => {

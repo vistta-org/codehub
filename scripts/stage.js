@@ -37,9 +37,8 @@ for (const entry of entries) {
 
 // The backend runs with plain Node, so its production dependencies must travel
 // with it: the TLS stack is needed the first time sharing turns on, and qrcode
-// powers the pairing QR. Inside the Vistta workspace npm hoists them to the
-// workspace root, so each one is found by walking up like Node does. The
-// @vistta/* packages are for the desktop shell and tooling, not the backend.
+// powers the pairing QR. Each one is found by walking up node_modules like Node
+// does. The @vistta/* packages are for the desktop shell and tooling, not the backend.
 /** @param {string} name @param {string} from */
 function packageDir(name, from) {
   for (let directory = from; ; directory = path.dirname(directory)) {
@@ -76,6 +75,9 @@ while (queue.length) {
   const pkg = JSON.parse(fs.readFileSync(path.join(source, "package.json"), "utf8"));
   for (const dependency of Object.keys(pkg.dependencies ?? {})) queue.push([dependency, source, false]);
   for (const dependency of Object.keys(pkg.optionalDependencies ?? {})) queue.push([dependency, source, true]);
+  // npm installs peer dependencies too (e.g. @peculiar/asn1-schema for the asn1-* packages).
+  for (const dependency of Object.keys(pkg.peerDependencies ?? {}))
+    queue.push([dependency, source, !!pkg.peerDependenciesMeta?.[dependency]?.optional]);
 }
 for (const [name, source] of runtimeDeps)
   fs.cpSync(source, path.join(target, "node_modules", name), { recursive: true, dereference: true });

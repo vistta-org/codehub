@@ -305,6 +305,8 @@ exports.activate = (context) => {
       if (choice === "Open IDE") await openRemote(remote);
     },
     openInBrowser: action("openInBrowser"),
+    // Called by the workbench patch (hub/workbench.js) for messages the chat service cannot show itself.
+    notify: (message) => vscode.window.showInformationMessage(String(message)),
     restartIde: async () => {
       if ((await hostOnly()) && (await confirm("Restart the IDE? All connected sessions will disconnect.")))
         await request("/api/ide/restart", "POST");

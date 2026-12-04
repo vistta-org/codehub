@@ -15,10 +15,7 @@ let backendError;
 
 function runtimeDir() {
   if (process.env.VCH_RUNTIME_DIR || process.env.VCH_RUNTIME_ROOT) return {};
-  const local = path.join(root, "runtime", "code-server", "package.json");
-  if (fs.existsSync(local)) return {};
-  const sibling = path.resolve(root, "..", "..", "code-server", "runtime", "code-server");
-  if (fs.existsSync(path.join(sibling, "package.json"))) return { VCH_RUNTIME_DIR: sibling };
+  if (fs.existsSync(path.join(root, "runtime", "code-server", "package.json"))) return {};
   throw new Error('No code-server runtime found. Run "npm run install-runtime" first or set VCH_RUNTIME_DIR.');
 }
 

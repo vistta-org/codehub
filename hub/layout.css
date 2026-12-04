@@ -1,0 +1,31 @@
+/* Vistta Code Hub: compact density keeps its no-gap layout, but each part gets the
+   rounded corners normal density gives its cards (outlines follow the colour
+   defaults: only the activity bar has one). */
+.monaco-sash {
+  --vscode-sash-size: 2px;
+  --vscode-sash-hover-size: 2px;
+}
+
+.monaco-workbench.floating-panels.modern-ui-compact {
+  --modern-ui-floating-card-border-color: initial;
+  --modern-ui-editor-border-color: initial;
+}
+
+.monaco-workbench.floating-panels.modern-ui-compact .part.editor {
+  --modern-ui-floating-card-right-border-color: transparent !important;
+  --modern-ui-floating-card-left-border-color: transparent !important;
+  border: none !important;
+}
+
+.monaco-workbench.floating-panels.modern-ui-compact .part.activitybar.right {
+  border-right: 0px !important;
+}
+.monaco-workbench.floating-panels.modern-ui-compact .part.activitybar.left {
+  border-left: 0px !important;
+}
+
+/* The working row renders a separate animated VS Code logo over its Codicon. */
+.chat-progress-icon.chat-working-progress-icon-stable,
+.chat-progress-icon.chat-working-progress-icon-insiders {
+  display: none !important;
+}

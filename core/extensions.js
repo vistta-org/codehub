@@ -65,6 +65,18 @@ export class ExtensionManager {
     const temporary = `${index}.${randomUUID()}.tmp`;
     fs.writeFileSync(temporary, JSON.stringify(current));
     fs.renameSync(temporary, index);
+    // code-server skips (and later deletes) folders listed in `.obsolete`, e.g. after the index was
+    // rewritten without them; a reinstalled built-in must not stay there.
+    const obsolete = path.join(root, ".obsolete");
+    try {
+      const marked = JSON.parse(fs.readFileSync(obsolete, "utf8"));
+      if (marked && typeof marked === "object" && relativeLocation in marked) {
+        delete marked[relativeLocation];
+        fs.writeFileSync(obsolete, JSON.stringify(marked));
+      }
+    } catch {
+      /* no obsolete marks */
+    }
   }
 
   #cli(args, timeout) {

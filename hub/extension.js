@@ -12,7 +12,7 @@ export const extensionManifest = {
   name: "code-hub",
   displayName: "Vistta Code Hub",
   publisher: "vistta",
-  version: "0.1.4",
+  version: "0.1.10",
   engines: { vscode: "^1.90.0" },
   browser: "./extension.js",
   extensionKind: ["ui"],
@@ -44,14 +44,12 @@ export const extensionManifest = {
         "editorLink.activeForeground": "#d9944f",
         "quickInputList.focusBackground": "#6b4220",
         "menu.selectionBorder": "#ad6d32",
-        "tab.selectedBorderTop": "#ad6d32",
         "tab.activeModifiedBorder": "#ad6d32",
         "statusBarItem.prominentBackground": "#ad6d32",
         "statusBarItem.prominentHoverBackground": "#975c27",
         "progressBar.background": "#ad6d32",
         "activityBar.activeBorder": "#ad6d32",
         "activityBarBadge.background": "#ad6d32",
-        "tab.activeBorderTop": "#ad6d32",
         "panelTitle.activeBorder": "#ad6d32",
         "inputOption.activeBorder": "#ad6d32",
         "checkbox.selectBorder": "#ad6d32",
@@ -63,6 +61,8 @@ export const extensionManifest = {
         "notificationLink.foreground": "#d9944f",
         "textLink.foreground": "#d9944f",
         "textLink.activeForeground": "#e0a468",
+        // Dragging a panel edge shows a faint neutral line instead of the accent.
+        "sash.hoverBorder": "#e0a4684d",
       },
     },
     configuration: {
@@ -118,7 +118,8 @@ export const extensionManifest = {
           scope: "application",
           ignoreSync: true,
           order: 5,
-          description: "Shared HTTP / HTTPS port. Restart the host after changing it.",
+          description:
+            "Shared HTTP / HTTPS port. Restart the host after changing it.",
         },
         "codeHub.idePort": {
           type: "integer",
@@ -128,7 +129,8 @@ export const extensionManifest = {
           scope: "application",
           ignoreSync: true,
           order: 6,
-          description: "Loopback port for the IDE. Changing this restarts the IDE and disconnects its sessions.",
+          description:
+            "Loopback port for the IDE. Changing this restarts the IDE and disconnects its sessions.",
         },
         "codeHub.logLevel": {
           type: "string",
@@ -157,6 +159,24 @@ export const extensionManifest = {
           description:
             "Show only the Chat in IDE windows: the side bar, panel and editors stay closed. The Android app's Chat action turns this on for its own window.",
         },
+        "codeHub.experimentalHarness": {
+          type: "boolean",
+          default: false,
+          scope: "application",
+          order: 10,
+          tags: ["experimental"],
+          markdownDescription:
+            "Add the experimental **Agent Hub** chat session type: Code Hub's own agent loop on the model you pick (Copilot, your own keys, Ollama…). Sessions are stored on this host, so every device sees them and can follow a running reply. Reload the window after changing this.",
+        },
+        "codeHub.harness.allowedTools": {
+          type: ["array", "null"],
+          items: { type: "string", minLength: 1 },
+          default: null,
+          scope: "window",
+          restricted: true,
+          markdownDescription:
+            "Limit Agent Hub to these exact tool IDs. `null` adds no restriction; an empty list disables all tools. Workspace and agent selections can narrow the user policy, but cannot add tools it excludes. Native tool confirmations still apply.",
+        },
       },
     },
     commands: [
@@ -177,4 +197,64 @@ export const extensionManifest = {
   },
 };
 
-export const extensionScript = fs.readFileSync(new URL("./extension-client.js", import.meta.url), "utf8");
+export const extensionScript = fs.readFileSync(
+  new URL("./extension-client.js", import.meta.url),
+  "utf8",
+);
+
+/**
+ * Experimental Agent Hub chat: a Node extension in the IDE's extension host on the host computer,
+ * next to the model providers. code-server enables proposed APIs for every extension.
+ */
+export const harnessManifest = {
+  name: "code-hub-harness",
+  displayName: "Agent Hub",
+  description:
+    "Experimental Code Hub agent sessions, shared with every device. Enable codeHub.experimentalHarness.",
+  publisher: "vistta",
+  version: "0.0.2",
+  engines: { vscode: "^1.104.0" },
+  main: "./extension.js",
+  extensionKind: ["workspace"],
+  activationEvents: ["onStartupFinished"],
+  enabledApiProposals: [
+    "chatSessionsProvider",
+    "chatParticipantPrivate",
+    "chatProvider",
+  ],
+  contributes: {
+    // Proxy models targeted at the harness session type: they give harness sessions their own model picker.
+    languageModelChatProviders: [
+      {
+        vendor: "vistta-harness",
+        displayName: "Agent Hub",
+        when: "config.codeHub.experimentalHarness",
+      },
+    ],
+    chatSessions: [
+      {
+        type: "vistta-harness",
+        name: "vistta",
+        displayName: "Agent Hub",
+        description:
+          "Experimental Code Hub agent: shared with every device, runs on any model you choose",
+        welcomeTitle: "Agent Hub",
+        welcomeMessage:
+          "Experimental. Sessions are shared with every paired device and follow a running reply live.",
+        inputPlaceholder: "Ask Agent Hub",
+        order: 10,
+        // Registers the session type's chat agent, which the extension's participant implements.
+        canDelegate: true,
+        customAgentTarget: "github-copilot",
+        // Shows the model picker with the harness's own entries (see the proxy models in harness-extension.js).
+        requiresCustomModels: true,
+        when: "config.codeHub.experimentalHarness",
+      },
+    ],
+  },
+};
+
+export const harnessScript = fs.readFileSync(
+  new URL("./harness-extension.js", import.meta.url),
+  "utf8",
+);

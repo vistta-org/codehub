@@ -24,6 +24,8 @@ const WORKBENCH = /^\/[^/]+\/static\/out\/vs\/code\/browser\/workbench\/workbenc
 const CODE_ICON = /^\/[^/]+\/static\/out\/(?:.+\/)?code-icon\.svg$/;
 export const TITLEBAR_PATH = "/_vch/titlebar.js";
 const titlebarScript = fs.readFileSync(new URL("./titlebar.js", import.meta.url), "utf8");
+export const LAYOUT_PATH = "/_vch/layout.css";
+const layoutStyle = fs.readFileSync(new URL("./layout.css", import.meta.url), "utf8");
 const MEDIA = "/_static/src/browser/media";
 const ICON_FILES = new Set(
   [
@@ -51,8 +53,9 @@ export function isPublicAsset(pathname) {
 }
 
 /**
- * Adds the desktop title-bar script to the workbench page (other HTML is left
- * alone). The script does nothing outside the desktop app's IDE windows.
+ * Adds the desktop title-bar script and the layout stylesheet to the workbench
+ * page (other HTML is left alone). The script does nothing outside the desktop
+ * app's IDE windows; the stylesheet applies to every client.
  * @param {Buffer} html
  */
 export function injectTitlebar(html) {
@@ -60,7 +63,8 @@ export function injectTitlebar(html) {
   if (!text.includes("vscode-workbench-web-configuration") || text.includes(TITLEBAR_PATH)) return html;
   const index = text.indexOf("</head>");
   if (index < 0) return html;
-  return Buffer.from(`${text.slice(0, index)}<script src="${TITLEBAR_PATH}" defer></script>\n${text.slice(index)}`);
+  const tags = `<link rel="stylesheet" href="${LAYOUT_PATH}">\n<script src="${TITLEBAR_PATH}" defer></script>\n`;
+  return Buffer.from(`${text.slice(0, index)}${tags}${text.slice(index)}`);
 }
 
 /**
@@ -128,6 +132,7 @@ export class IdeProxy {
       return send(200, "application/json", JSON.stringify(extensionManifest));
     if (pathname === `${EXTENSION_PATH}/extension.js`) return send(200, "text/javascript; charset=utf-8", extensionScript);
     if (pathname === TITLEBAR_PATH) return send(200, "text/javascript; charset=utf-8", titlebarScript);
+    if (pathname === LAYOUT_PATH) return send(200, "text/css; charset=utf-8", layoutStyle);
     return false;
   }
 

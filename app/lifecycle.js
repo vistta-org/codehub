@@ -6,8 +6,8 @@
  *   `core/`, `hub/`, `node_modules/` and `runtime/` in Tauri resources;
  *   the hub runs with the Node bundled in the code-server runtime, spawned
  *   through the Tauri shell command scoped to that resource in the app setup.
- * - Development (`npm run dev`): there is no payload next to the exe; the app
- *   expects the hub to be already running (`npm start`) and just talks to it.
+ * - Development (`npm run dev`): the launcher starts the hub before the app.
+ *   The app connects to that hub even if staged resources are present.
  *
  * The backend is a supervisor of its own children; it shuts down cleanly when
  * killed, so a plain `handle.kill()` ends the whole tree.
@@ -74,7 +74,7 @@ async function findBundledNode(payload) {
  */
 export async function launchHub(options = {}) {
   if (running) return { pid: running.pid, external: !running.kill };
-  const payload = await findPayload();
+  const payload = process.env.NODE_ENV === "development" ? undefined : await findPayload();
 
   if (!payload) {
     mode.set({ kind: "external" });

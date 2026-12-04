@@ -106,7 +106,7 @@ export default async function setup() {
               },
             },
           }
-        : {}),
+        : { bundle: { active: false } }),
     },
   };
 }

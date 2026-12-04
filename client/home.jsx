@@ -1,7 +1,8 @@
 /**
  * Android client, styled like VS Code's side bar and welcome cards: one card
- * per paired computer (status, Chat, Open IDE, projects, Forget), a welcome
- * view when there are none, notifications and a status bar. Chat and Open IDE
+ * per paired computer (status, Open IDE and Open Chat side by side, projects,
+ * Forget), a welcome view when there are none, and notifications.
+ * No separator lines: parts differ by background. Chat and Open IDE
  * sign in with a one-time ticket and open the IDE full screen (trusting only
  * that computer's pinned CA); Chat opens the IDE with only its Chat visible.
  */
@@ -25,7 +26,6 @@ const ICON = {
   ERROR: "e000",
   WARNING: "e002",
   INFO: "e88e",
-  REMOTE: "eb2f",
   LOADING: "loading",
 };
 
@@ -33,7 +33,6 @@ const ICON = {
 const COLOR = {
   sideBar: "#181818",
   editor: "#1f1f1f",
-  border: "#2b2b2b",
   fore: "#cccccc",
   muted: "#9d9d9d",
   hover: "#2a2d2e",
@@ -61,6 +60,7 @@ const root = /** @type {JSX.StyleObject} */ ({
   overflow: "hidden",
   background: COLOR.sideBar,
   color: COLOR.fore,
+  paddingBottom: "env(safe-area-inset-bottom)",
 });
 
 const titleBar = /** @type {JSX.StyleObject} */ ({
@@ -103,7 +103,6 @@ const paneHeader = /** @type {JSX.StyleObject} */ ({
   flex: "none",
   minHeight: "9rem",
   padding: "0 4rem 0 1rem",
-  borderTop: `1px solid ${COLOR.border}`,
   fontSize: "2.75rem",
   fontWeight: 700,
   textTransform: "uppercase",
@@ -133,7 +132,6 @@ const tree = /** @type {JSX.StyleObject} */ ({
 const card = /** @type {JSX.StyleObject} */ ({
   flex: "none",
   background: COLOR.editor,
-  border: `1px solid ${COLOR.border}`,
   radius: "2rem",
   overflow: "hidden",
 });
@@ -196,86 +194,64 @@ const problem = /** @type {JSX.StyleObject} */ ({
   margin: "0 3rem 3rem",
   padding: "3rem",
   background: tint(COLOR.error),
-  border: `1px solid ${COLOR.error}66`,
   radius: "1.5rem",
   fontSize: "3.25rem",
   lineHeight: 1.45,
 });
 
-const actionsRow = /** @type {JSX.StyleObject} */ ({ display: "flex", gap: "2.5rem", padding: "0 3rem 3rem" });
+/** Raw buttons stacked one per line, like a settings list action. */
+const toolbar = /** @type {JSX.StyleObject} */ ({ display: "flex", flexDirection: "column", gap: "0.5rem", padding: "0 2rem 2rem" });
 
-/** Chat / Open IDE: large touch targets, VS Code button colors. @param {"primary" | "secondary"} variant */
-const bigAction = (variant) =>
+/** Raw buttons side by side, sharing the width. */
+const toolRow = /** @type {JSX.StyleObject} */ ({ display: "flex", gap: "1rem", padding: "0 2rem 2rem" });
+
+/** @param {string} color */
+const tool = (color) =>
   /** @type {JSX.StyleObject} */ ({
-    variant,
-    position: "relative",
+    variant: "raw",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: "1rem",
     flex: 1,
     minWidth: 0,
-    minHeight: "12rem",
+    minHeight: "11rem",
+    p: "0 2rem!",
     radius: "1.5rem",
+    color,
     fontSize: "3.5rem",
+    ":active": { background: COLOR.hover },
+    ":disabled": { filter: "none", opacity: 0.5 },
     ...flat,
   });
-
-const divider = /** @type {JSX.StyleObject} */ ({ borderTop: `1px solid ${COLOR.border}` });
 
 const welcome = /** @type {JSX.StyleObject} */ ({
   display: "flex",
   flexDirection: "column",
   gap: "3rem",
   flex: "none",
-  padding: "5rem 4rem",
+  padding: "5rem 4rem 3rem",
   background: COLOR.editor,
-  border: `1px solid ${COLOR.border}`,
   radius: "2rem",
   lineHeight: 1.45,
 });
 
 const welcomeIcon = /** @type {JSX.StyleObject} */ ({ ...avatar(COLOR.accent), alignSelf: "center", width: "16rem", height: "16rem", fontSize: "8rem" });
 
-const wide = (variant) =>
-  /** @type {JSX.StyleObject} */ ({
-    variant,
-    position: "relative",
-    width: "100%",
-    minHeight: "12rem",
-    radius: "1.5rem",
-    ...flat,
-  });
-
 const paragraph = /** @type {JSX.StyleObject} */ ({ margin: 0 });
 
 const notification = /** @type {JSX.StyleObject} */ ({
   display: "flex",
-  alignItems: "flex-start",
+  alignItems: "center",
   gap: "3rem",
   flex: "none",
   margin: "0 3rem 3rem",
   padding: "3rem 1rem 3rem 4rem",
   background: COLOR.editor,
-  border: `1px solid ${COLOR.border}`,
   radius: "1.5rem",
   boxShadow: "0 0 8px 2px #00000099",
   fontSize: "3.25rem",
   lineHeight: 1.45,
-});
-
-const statusBar = /** @type {JSX.StyleObject} */ ({
-  display: "flex",
-  alignItems: "stretch",
-  flex: "none",
-  minHeight: "7rem",
-  borderTop: `1px solid ${COLOR.border}`,
-  background: COLOR.sideBar,
-  fontSize: "3rem",
-  paddingBottom: "env(safe-area-inset-bottom)",
-});
-
-const statusItem = /** @type {JSX.StyleObject} */ ({
-  display: "flex",
-  alignItems: "center",
-  gap: "1.5rem",
-  padding: "0 3rem",
 });
 
 const scanView = /** @type {JSX.StyleObject} */ ({
@@ -389,6 +365,29 @@ class Row extends Component {
 }
 
 /**
+ * A raw full-width button: icon and label centered on their own line.
+ * @extends {Component<{ icon: string, label: string, tone?: string, loading?: boolean, disabled?: boolean, type?: "button" | "submit", onClick?: () => void }>}
+ */
+class Tool extends Component {
+  render() {
+    return (
+      <Button
+        name={this.label}
+        type={this.type ?? "button"}
+        style={tool(this.tone ?? COLOR.fore)}
+        disabled={this.disabled || this.loading}
+        onClick={() => this.onClick?.()}
+      >
+        <span style={{ display: "inline-flex" }}>
+          <Icon code={this.loading ? ICON.LOADING : this.icon} />
+        </span>
+        <span style={ellipsis}>{this.label}</span>
+      </Button>
+    );
+  }
+}
+
+/**
  * A paired computer as a card: status, Chat and Open IDE, Projects (lazy), Forget.
  * @extends {Component<{ computer: import("./api.js").Computer, status?: { online: boolean, paired: boolean, ide?: string, error?: string }, busy: string, run: (key: string, task: () => Promise<unknown>) => Promise<void>, onRetry: () => void, onForget: () => void }>}
  */
@@ -453,7 +452,7 @@ class ComputerCard extends Component {
             </span>
             <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{this.status.error}</span>
             <Button
-              style={{ variant: "secondary", flex: "none", radius: "1rem", ...flat }}
+              style={{ variant: "raw", flex: "none", radius: "1rem", color: COLOR.fore, ...flat }}
               label="Retry"
               loading={this.busy === "refresh"}
               onClick={() => this.onRetry()}
@@ -461,27 +460,23 @@ class ComputerCard extends Component {
           </div>
         )}
         {this.expanded && this.ready && (
-          <div style={actionsRow}>
-            <Button
-              style={bigAction("primary")}
-              icon={ICON.CHAT}
-              label="Chat"
-              disabled={!this.ready}
-              loading={this.busy === `chat:${id}`}
-              onClick={() => this.run(`chat:${id}`, () => openChat(this.computer))}
-            />
-            <Button
-              style={bigAction("secondary")}
+          <div style={toolRow}>
+            <Tool
               icon={ICON.CODE}
               label="Open IDE"
-              disabled={!this.ready}
               loading={this.busy === `open:${id}`}
               onClick={() => this.run(`open:${id}`, () => openIde(this.computer))}
+            />
+            <Tool
+              icon={ICON.CHAT}
+              label="Open Chat"
+              loading={this.busy === `chat:${id}`}
+              onClick={() => this.run(`chat:${id}`, () => openChat(this.computer))}
             />
           </div>
         )}
         {this.expanded && (
-          <div style={divider}>
+          <div style={{ paddingBottom: "1rem" }}>
             {this.ready && (
               <Row
                 chevron={this.projectsOpen ? "open" : "closed"}
@@ -541,17 +536,6 @@ export default class Home extends Component {
   async onConnect() {
     if (window.platform === "server") return;
     await this.refresh();
-  }
-
-  get activity() {
-    if (this.busy === "scan") return "Waiting for a QR code…";
-    if (this.busy === "pair") return "Pairing…";
-    if (this.busy === "refresh") return "Checking computers…";
-    if (this.busy.startsWith("chat:")) return "Opening Chat…";
-    if (this.busy.startsWith("open:") || this.busy.startsWith("project:")) return "Opening IDE…";
-    if (this.busy.startsWith("projects:")) return "Loading projects…";
-    if (this.busy.startsWith("forget:")) return "Forgetting…";
-    return "";
   }
 
   async refresh() {
@@ -646,7 +630,7 @@ export default class Home extends Component {
         <div style={scanBanner}>Point the camera at the QR code shown in Pair a Device on the computer.</div>
         <div style={scanFrame} />
         <div style={scanFooter}>
-          <Button style={wide("secondary")} label="Cancel" onClick={() => this.cancelScan()} />
+          <Tool icon={ICON.CLOSE} label="Cancel" tone="#ffffff" onClick={() => this.cancelScan()} />
         </div>
       </div>
     ) : (
@@ -688,8 +672,10 @@ export default class Home extends Component {
               </p>
               <Input name="address" label="Address" placeholder="192.168.1.20 or host:8181" required />
               <Input name="code" label="Pairing code" placeholder="000000" required />
-              <Button type="submit" style={wide("primary")} label="Pair" loading={this.busy === "pair"} />
-              <Button style={wide("secondary")} label="Cancel" onClick={() => (this.adding = false)} />
+              <div style={{ ...toolbar, padding: 0 }}>
+                <Tool type="submit" icon={ICON.ADD} label="Pair" loading={this.busy === "pair"} />
+                <Tool icon={ICON.CLOSE} label="Cancel" onClick={() => (this.adding = false)} />
+              </div>
             </Form>
           )}
           {!this.adding && this.state.list.length === 0 && (
@@ -702,19 +688,21 @@ export default class Home extends Component {
                 On a computer running Vistta Code Hub, open the Code Hub menu in the status bar, turn on Share on LAN and
                 choose Pair a Device.
               </p>
-              <Button
-                style={wide("primary")}
-                label="Scan QR Code"
-                loading={this.busy === "scan"}
-                onClick={() => this.scan()}
-              />
-              <Button style={wide("secondary")} label="Enter Address" onClick={() => (this.adding = true)} />
+              <div style={{ ...toolbar, padding: 0 }}>
+                <Tool
+                  icon={ICON.SCAN}
+                  label="Scan QR Code"
+                  loading={this.busy === "scan"}
+                  onClick={() => this.scan()}
+                />
+                <Tool icon={ICON.ADD} label="Enter Address" onClick={() => (this.adding = true)} />
+              </div>
             </div>
           )}
         </div>
         {(this.error || this.notice) && (
           <div style={notification}>
-            <span style={{ display: "inline-flex", paddingTop: "0.5rem", color: this.error ? COLOR.error : COLOR.info }}>
+            <span style={{ display: "inline-flex", color: this.error ? COLOR.error : COLOR.info }}>
               <Icon code={this.error ? ICON.ERROR : ICON.INFO} />
             </span>
             <div style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
@@ -724,15 +712,6 @@ export default class Home extends Component {
             <Button name="Close" style={action} icon={ICON.CLOSE} onClick={() => this.dismiss()} />
           </div>
         )}
-        <div style={statusBar}>
-          <span style={{ ...statusItem, background: COLOR.accent, color: "#ffffff" }}>
-            <Icon code={ICON.REMOTE} />
-          </span>
-          <span style={statusItem}>
-            {this.activity && <Icon code={ICON.LOADING} />}
-            {this.activity || `${this.state.list.length} ${this.state.list.length === 1 ? "computer" : "computers"}`}
-          </span>
-        </div>
       </div>
     );
   }

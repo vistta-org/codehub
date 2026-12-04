@@ -6,12 +6,13 @@ import vm from "node:vm";
 import setup from "../app/setup.js";
 import { DesktopBridge } from "../core/desktop.js";
 
-function load(file, modules = {}, { platform = "desktop", userAgent = "Windows" } = {}) {
+function load(file, modules = {}, { platform = "desktop", userAgent = "Windows", nodeEnv = "production" } = {}) {
   const { code } = transformSync(fs.readFileSync(new URL(`../app/${file}`, import.meta.url), "utf8"), {
     loader: "jsx",
     format: "cjs",
     jsxFactory: "element",
     supported: { "dynamic-import": false },
+    define: { "process.env.NODE_ENV": JSON.stringify(nodeEnv) },
   });
   const module = { exports: {} };
   vm.runInNewContext(code, {
@@ -205,6 +206,31 @@ suite("desktop app", () => {
     } finally {
       bridge.close();
     }
+  });
+
+  test("development uses the external hub even when a staged payload exists", async () => {
+    const calls = [];
+    const lifecycle = load(
+      "lifecycle.js",
+      {
+        "./api.js": {
+          api: async (path) => {
+            calls.push(path);
+            return { ok: true };
+          },
+        },
+        "./startup.js": {},
+        "@vistta/js-native/plugins": {
+          System: { resourceDir: async () => "resources", join: async (...parts) => parts.join("\\") },
+          Filesystem: { exists: async () => true },
+          Shell: { Command: { create: () => assert.fail("Dev must not spawn a bundled hub") } },
+        },
+      },
+      { nodeEnv: "development" },
+    );
+    const result = await lifecycle.launchHub();
+    assert.equal(result.external, true);
+    assert.deepEqual(calls, ["/api/health"]);
   });
 
   test("bundled controller answers native startup requests over the child stdin pipe", async () => {
