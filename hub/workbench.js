@@ -17,7 +17,8 @@ import path from "node:path";
 
 export const SHARED_INDEX_FILE = ".vch-shared-index";
 export const EXTENSION_PATH = "/_vch/extension";
-export const WORKBENCH_FILE = "lib/vscode/out/vs/code/browser/workbench/workbench.js";
+export const WORKBENCH_FILE =
+  "lib/vscode/out/vs/code/browser/workbench/workbench.js";
 /** Query marker (`?vch=chat`) for a window that shows only the Chat. */
 export const CHAT_MARKER = "chat";
 /** Window-only defaults for the chat window; the user's own settings still win. */
@@ -46,12 +47,25 @@ export const HARNESS_TYPE = "vistta-harness";
  * @param {{ fetch: typeof fetch, location: { origin: string }, setInterval: Function, clearInterval: Function }} [env]
  * @param {Function} [restoreTools]
  */
-export function installHarnessLive(session, Emitter, env = globalThis, restoreTools = (_, turn, note) =>
-  [{ kind: "markdownContent", content: { value: turn.response + note, isTrusted: false } }]) {
+export function installHarnessLive(
+  session,
+  Emitter,
+  env = globalThis,
+  restoreTools = (_, turn, note) => [
+    {
+      kind: "markdownContent",
+      content: { value: turn.response + note, isTrusted: false },
+    },
+  ],
+) {
   const type = "vistta-harness";
   const resource = session.sessionResource;
-  const id = resource?.scheme === type ? String(resource.path).replace(/^\//, "") : "";
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return;
+  const id =
+    resource?.scheme === type ? String(resource.path).replace(/^\//, "") : "";
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)
+  )
+    return;
   const changed = new Emitter();
   session.onDidChangeHistory = changed.event;
   let version;
@@ -68,8 +82,20 @@ export function installHarnessLive(session, Emitter, env = globalThis, restoreTo
   const toHistory = (data) =>
     data.turns.flatMap((turn) => [
       {
-        type: "request", prompt: turn.prompt, participant: type, id: turn.id,
-        ...(turn.agent ? { modeInstructions: { name: turn.agent, content: "", toolReferences: [], isBuiltin: false } } : {}),
+        type: "request",
+        prompt: turn.prompt,
+        participant: type,
+        id: turn.id,
+        ...(turn.agent
+          ? {
+              modeInstructions: {
+                name: turn.agent,
+                content: "",
+                toolReferences: [],
+                isBuiltin: false,
+              },
+            }
+          : {}),
       },
       {
         type: "response",
@@ -78,10 +104,13 @@ export function installHarnessLive(session, Emitter, env = globalThis, restoreTo
       },
     ]);
   const read = async () => {
-    const response = await env.fetch(new URL(`/api/harness/sessions/${id}`, env.location.origin).toString(), {
-      cache: "no-store",
-      credentials: "same-origin",
-    });
+    const response = await env.fetch(
+      new URL(`/api/harness/sessions/${id}`, env.location.origin).toString(),
+      {
+        cache: "no-store",
+        credentials: "same-origin",
+      },
+    );
     return response.ok ? response.json() : undefined;
   };
   session.vchHarnessInit = async () => {
@@ -130,23 +159,57 @@ export function installHarnessLive(session, Emitter, env = globalThis, restoreTo
  * @param {any} token
  * @param {{ fetch: typeof fetch, location: { origin: string }, setTimeout: Function }} [env]
  */
-export async function awaitHarnessApproval(dto, turnId, invocation, tools, token, env = globalThis) {
+export async function awaitHarnessApproval(
+  dto,
+  turnId,
+  invocation,
+  tools,
+  token,
+  env = globalThis,
+) {
   const waiting = tools.awaitConfirmation(invocation, token);
   const resource = dto?.context?.sessionResource;
   // Harness sessions keep approvals with their turns; Local sessions in the hub's live state.
   const harness = resource?.scheme === "vistta-harness";
   let id = harness ? String(resource.path).replace(/^\//, "") : "";
-  if (resource?.scheme === "vscode-chat-session" && resource.authority === "local")
-    try { const b64 = String(resource.path).replace(/^\//, "").replace(/-/g, "+").replace(/_/g, "/"); id = env.atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4)); } catch { /* not a local session id */ }
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id) || tools.executionConfirmedOrDenied(invocation))
+  if (
+    resource?.scheme === "vscode-chat-session" &&
+    resource.authority === "local"
+  )
+    try {
+      const b64 = String(resource.path)
+        .replace(/^\//, "")
+        .replace(/-/g, "+")
+        .replace(/_/g, "/");
+      id = env.atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4));
+    } catch {
+      /* not a local session id */
+    }
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
+      id,
+    ) ||
+    tools.executionConfirmedOrDenied(invocation)
+  )
     return waiting;
-  const text = (value) => (typeof value === "string" ? value : typeof value?.value === "string" ? value.value : "");
+  const text = (value) =>
+    typeof value === "string"
+      ? value
+      : typeof value?.value === "string"
+        ? value.value
+        : "";
   const readPrompt = () => {
     const state = invocation.state.get();
     const data = invocation.toolSpecificData;
     const messages = state.confirmationMessages;
-    if (tools.executionConfirmedOrDenied(invocation) || messages?.customOptions?.length ||
-        invocation.presentation === "hidden" || messages?.disclaimer || messages?.approvalReason) return;
+    if (
+      tools.executionConfirmedOrDenied(invocation) ||
+      messages?.customOptions?.length ||
+      invocation.presentation === "hidden" ||
+      messages?.disclaimer ||
+      messages?.approvalReason
+    )
+      return;
     const title = text(messages?.title);
     if (!title || title.length > 500) return;
     // A plain Allow/Skip confirmation (e.g. reading outside the workspace); other tool-specific cards stay local.
@@ -157,69 +220,111 @@ export async function awaitHarnessApproval(dto, turnId, invocation, tools, token
         fingerprint: JSON.stringify([title, message, state.parameters]),
       };
     }
-    if (data.kind !== "terminal" || !data.commandLine || data.presentationOverrides ||
-        data.requestUnsandboxedExecution || data.requestAllowNetwork ||
-        data.missingSandboxDependencies?.length || data.sandboxRemediations?.length) return;
+    if (
+      data.kind !== "terminal" ||
+      !data.commandLine ||
+      data.presentationOverrides ||
+      data.requestUnsandboxedExecution ||
+      data.requestAllowNetwork ||
+      data.missingSandboxDependencies?.length ||
+      data.sandboxRemediations?.length
+    )
+      return;
     const prefix = data.confirmation?.cdPrefix ?? "";
     const edited = data.commandLine.userEdited;
-    const command = (edited?.startsWith(prefix) ? edited.slice(prefix.length) : edited) ??
-      data.confirmation?.commandLine ?? (data.commandLine.toolEdited ?? data.commandLine.original)?.trimStart();
+    const command =
+      (edited?.startsWith(prefix) ? edited.slice(prefix.length) : edited) ??
+      data.confirmation?.commandLine ??
+      (data.commandLine.toolEdited ?? data.commandLine.original)?.trimStart();
     if (!command || command.length > 10_000) return;
     return {
       display: {
-        title, command, language: text(data.language), message: text(messages.message).slice(0, 10_000),
-        turnId, toolCallId: invocation.toolCallId,
+        title,
+        command,
+        language: text(data.language),
+        message: text(messages.message).slice(0, 10_000),
+        turnId,
+        toolCallId: invocation.toolCallId,
       },
-      fingerprint: JSON.stringify([title, command, prefix, data.commandLine, state.parameters, dto.context.workingDirectory]),
+      fingerprint: JSON.stringify([
+        title,
+        command,
+        prefix,
+        data.commandLine,
+        state.parameters,
+        dto.context.workingDirectory,
+      ]),
     };
   };
-  const base = new URL(harness ? `/api/harness/sessions/${id}/approvals` : `/api/chat/live/${id}/approvals`, env.location.origin).toString();
+  const base = new URL(
+    harness
+      ? `/api/harness/sessions/${id}/approvals`
+      : `/api/chat/live/${id}/approvals`,
+    env.location.origin,
+  ).toString();
   /** @type {RequestInit} */
-  const write = { credentials: "same-origin", headers: { "content-type": "application/json", "x-vch-request": "1" } };
+  const write = {
+    credentials: "same-origin",
+    headers: { "content-type": "application/json", "x-vch-request": "1" },
+  };
   let url;
   let fingerprint;
   let settled = false;
   const clear = async (target) => {
     const response = await env.fetch(target, { ...write, method: "DELETE" });
-    if (!response.ok && response.status !== 404) throw new Error(`HTTP ${response.status}`);
+    if (!response.ok && response.status !== 404)
+      throw new Error(`HTTP ${response.status}`);
   };
   void (async () => {
     while (!settled) {
       try {
-            const prompt = readPrompt();
+        const prompt = readPrompt();
         if (prompt?.fingerprint !== fingerprint || (prompt && !url)) {
           if (url) await clear(url);
           url = undefined;
           fingerprint = prompt?.fingerprint;
           if (!settled && prompt) {
-            const response = await env.fetch(base, { ...write, method: "POST", body: JSON.stringify(prompt.display) });
+            const response = await env.fetch(base, {
+              ...write,
+              method: "POST",
+              body: JSON.stringify(prompt.display),
+            });
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             url = `${base}/${(await response.json()).id}`;
             if (settled) await clear(url);
           }
         } else if (url) {
-          const response = await env.fetch(url, { cache: "no-store", credentials: "same-origin" });
+          const response = await env.fetch(url, {
+            cache: "no-store",
+            credentials: "same-origin",
+          });
           if (response.status === 404) url = undefined;
           else {
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const { decision } = await response.json();
             if (!settled && readPrompt()?.fingerprint === fingerprint) {
-              if (decision === "accept") tools.confirmWith(invocation, { type: 4 });
-              else if (decision === "skip") tools.confirmWith(invocation, { type: 5, source: "user" });
+              if (decision === "accept")
+                tools.confirmWith(invocation, { type: 4 });
+              else if (decision === "skip")
+                tools.confirmWith(invocation, { type: 5, source: "user" });
             }
           }
         }
       } catch (error) {
         console.warn("Code Hub could not sync the tool confirmation:", error);
       }
-      if (!settled) await new Promise((resolve) => env.setTimeout(resolve, 750));
+      if (!settled)
+        await new Promise((resolve) => env.setTimeout(resolve, 750));
     }
   })();
   try {
     return await waiting;
   } finally {
     settled = true;
-    if (url) void clear(url).catch((error) => console.warn("Code Hub could not clear the tool confirmation:", error));
+    if (url)
+      void clear(url).catch((error) =>
+        console.warn("Code Hub could not clear the tool confirmation:", error),
+      );
   }
 }
 
@@ -231,10 +336,20 @@ export async function awaitHarnessApproval(dto, turnId, invocation, tools, token
  */
 export function mirrorHarnessTools(request, tool, env = globalThis) {
   const resource = request.session.sessionResource;
-  if (resource.scheme !== "vistta-harness" || tool.kind !== "toolInvocation" || request.vchToolMirror) return;
+  if (
+    resource.scheme !== "vistta-harness" ||
+    tool.kind !== "toolInvocation" ||
+    request.vchToolMirror
+  )
+    return;
   request.vchToolMirror = true;
   const url = `/api/harness/sessions${resource.path}/turns/${encodeURIComponent(request.id)}/tools`;
-  const text = (value) => typeof value === "string" ? value : typeof value?.value === "string" ? value.value : "";
+  const text = (value) =>
+    typeof value === "string"
+      ? value
+      : typeof value?.value === "string"
+        ? value.value
+        : "";
   let last;
   let busy = false;
   const timer = env.setInterval(async () => {
@@ -245,25 +360,37 @@ export function mirrorHarnessTools(request, tool, env = globalThis) {
       let offset = 0;
       const tools = [];
       for (const item of request.response?.entireResponse.value ?? []) {
-        if (item.kind === "markdownContent") offset += item.content.value.length;
-        if (item.kind !== "toolInvocation" || item.presentation === "hidden") continue;
+        if (item.kind === "markdownContent")
+          offset += item.content.value.length;
+        if (item.kind !== "toolInvocation" || item.presentation === "hidden")
+          continue;
         const part = item.toJSON();
-        if (item.presentation === "hiddenAfterComplete" && part.summary?.kind !== "incomplete") continue;
+        if (
+          item.presentation === "hiddenAfterComplete" &&
+          part.summary?.kind !== "incomplete"
+        )
+          continue;
         const data = part.toolSpecificData;
-        tools.push({ offset, part: {
-          kind: "toolInvocationSerialized",
-          toolId: part.toolId,
-          toolCallId: part.toolCallId,
-          invocationMessage: text(part.invocationMessage),
-          pastTenseMessage: text(part.pastTenseMessage) || undefined,
-          isConfirmed: part.isConfirmed?.type,
-          isComplete: part.summary?.kind !== "incomplete",
-          resultError: Boolean(part.resultError),
-          command: data?.kind === "terminal"
-            ? data.commandLine?.userEdited ?? data.commandLine?.toolEdited ?? data.commandLine?.original
-            : undefined,
-          language: data?.kind === "terminal" ? data.language : undefined,
-        } });
+        tools.push({
+          offset,
+          part: {
+            kind: "toolInvocationSerialized",
+            toolId: part.toolId,
+            toolCallId: part.toolCallId,
+            invocationMessage: text(part.invocationMessage),
+            pastTenseMessage: text(part.pastTenseMessage) || undefined,
+            isConfirmed: part.isConfirmed?.type,
+            isComplete: part.summary?.kind !== "incomplete",
+            resultError: Boolean(part.resultError),
+            command:
+              data?.kind === "terminal"
+                ? (data.commandLine?.userEdited ??
+                  data.commandLine?.toolEdited ??
+                  data.commandLine?.original)
+                : undefined,
+            language: data?.kind === "terminal" ? data.language : undefined,
+          },
+        });
       }
       const body = JSON.stringify({ tools });
       if (body !== last) {
@@ -292,53 +419,119 @@ export function mirrorHarnessTools(request, tool, env = globalThis) {
  * @param {any} carousel
  * @param {{fetch: typeof fetch, location: {origin: string}, setTimeout: Function}} [env]
  */
-export function shareHarnessQuestions(chat, request, carousel, env = globalThis) {
+export function shareHarnessQuestions(
+  chat,
+  request,
+  carousel,
+  env = globalThis,
+) {
   const resource = request.session?.sessionResource;
   const harness = resource?.scheme === "vistta-harness";
   let id = harness ? String(resource.path).replace(/^\//, "") : "";
-  if (resource?.scheme === "vscode-chat-session" && resource.authority === "local")
-    try { const b64 = String(resource.path).replace(/^\//, "").replace(/-/g, "+").replace(/_/g, "/"); id = env.atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4)); } catch { /* not a local session id */ }
-  if (carousel?.kind !== "questionCarousel" || carousel.isUsed || typeof carousel.resolveId !== "string" ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return;
-  const text = (value) => (typeof value === "string" ? value : typeof value?.value === "string" ? value.value : "");
+  if (
+    resource?.scheme === "vscode-chat-session" &&
+    resource.authority === "local"
+  )
+    try {
+      const b64 = String(resource.path)
+        .replace(/^\//, "")
+        .replace(/-/g, "+")
+        .replace(/_/g, "/");
+      id = env.atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4));
+    } catch {
+      /* not a local session id */
+    }
+  if (
+    carousel?.kind !== "questionCarousel" ||
+    carousel.isUsed ||
+    typeof carousel.resolveId !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)
+  )
+    return;
+  const text = (value) =>
+    typeof value === "string"
+      ? value
+      : typeof value?.value === "string"
+        ? value.value
+        : "";
   const questions = (carousel.questions ?? []).map((question) => ({
-    id: question.id, type: question.type, title: text(question.title),
+    id: question.id,
+    type: question.type,
+    title: text(question.title),
     message: text(question.message) || undefined,
-    detailedMessage: text(question.detailedMessage) ? { value: text(question.detailedMessage), isTrusted: false } : undefined,
-    required: question.required, defaultValue: question.defaultValue, allowFreeformInput: question.allowFreeformInput,
-    options: question.options?.map((option) => ({ id: option.id, label: text(option.label), value: option.value })),
+    detailedMessage: text(question.detailedMessage)
+      ? { value: text(question.detailedMessage), isTrusted: false }
+      : undefined,
+    required: question.required,
+    defaultValue: question.defaultValue,
+    allowFreeformInput: question.allowFreeformInput,
+    options: question.options?.map((option) => ({
+      id: option.id,
+      label: text(option.label),
+      value: option.value,
+    })),
   }));
   const body = JSON.stringify({
-    turnId: request.id, toolCallId: carousel.resolveId, questions,
-    title: (text(carousel.message) || questions[0]?.title || "Questions").slice(0, 500),
+    turnId: request.id,
+    toolCallId: carousel.resolveId,
+    questions,
+    title: (text(carousel.message) || questions[0]?.title || "Questions").slice(
+      0,
+      500,
+    ),
     message: text(carousel.message).slice(0, 10_000) || undefined,
   });
-  const base = new URL(harness ? `/api/harness/sessions/${id}/approvals` : `/api/chat/live/${id}/approvals`, env.location.origin).toString();
+  const base = new URL(
+    harness
+      ? `/api/harness/sessions/${id}/approvals`
+      : `/api/chat/live/${id}/approvals`,
+    env.location.origin,
+  ).toString();
   /** @type {RequestInit} */
-  const write = { credentials: "same-origin", headers: { "content-type": "application/json", "x-vch-request": "1" } };
+  const write = {
+    credentials: "same-origin",
+    headers: { "content-type": "application/json", "x-vch-request": "1" },
+  };
   let url;
   let settled = false;
   void Promise.resolve(carousel.completion?.p).then(() => {
     settled = true;
-    if (url) void env.fetch(url, { ...write, method: "DELETE" }).catch(() => undefined);
+    if (url)
+      void env
+        .fetch(url, { ...write, method: "DELETE" })
+        .catch(() => undefined);
   });
   void (async () => {
     while (!settled && !carousel.isUsed) {
       try {
         if (!url) {
-          const response = await env.fetch(base, { ...write, method: "POST", body });
+          const response = await env.fetch(base, {
+            ...write,
+            method: "POST",
+            body,
+          });
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
           url = `${base}/${(await response.json()).id}`;
-          if (settled) void env.fetch(url, { ...write, method: "DELETE" }).catch(() => undefined);
+          if (settled)
+            void env
+              .fetch(url, { ...write, method: "DELETE" })
+              .catch(() => undefined);
         } else {
-          const response = await env.fetch(url, { cache: "no-store", credentials: "same-origin" });
+          const response = await env.fetch(url, {
+            cache: "no-store",
+            credentials: "same-origin",
+          });
           if (response.status === 404) url = undefined;
           else {
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const { decision, answers } = await response.json();
             if (decision && !carousel.isUsed) {
-              const value = decision === "accept" ? answers ?? {} : undefined;
-              chat.notifyQuestionCarouselAnswer?.(request.id, carousel.resolveId, value);
+              const value = decision === "accept" ? (answers ?? {}) : undefined;
+              chat.notifyQuestionCarouselAnswer?.(
+                request.id,
+                carousel.resolveId,
+                value,
+              );
               if (!carousel.isUsed) carousel.dismiss(value);
             }
           }
@@ -346,7 +539,8 @@ export function shareHarnessQuestions(chat, request, carousel, env = globalThis)
       } catch (error) {
         console.warn("Code Hub could not sync the questions:", error);
       }
-      if (!settled) await new Promise((resolve) => env.setTimeout(resolve, 750));
+      if (!settled)
+        await new Promise((resolve) => env.setTimeout(resolve, 750));
     }
   })();
 }
@@ -359,38 +553,81 @@ export function shareHarnessQuestions(chat, request, carousel, env = globalThis)
  */
 export function restoreHarnessTools(id, turn, note) {
   const parts = [];
-  const markdown = (value) => { if (value) parts.push({ kind: "markdownContent", content: { value, isTrusted: false } }); };
+  const markdown = (value) => {
+    if (value)
+      parts.push({
+        kind: "markdownContent",
+        content: { value, isTrusted: false },
+      });
+  };
   const approval = turn.status === "running" ? turn.approval : undefined;
   const terminal = (command, language) => ({
-    kind: "terminal", commandLine: { original: command }, language, editable: false,
+    kind: "terminal",
+    commandLine: { original: command },
+    language,
+    editable: false,
   });
   let offset = 0;
   for (const { offset: at, part } of turn.tools ?? []) {
     markdown(turn.response.slice(offset, at));
     offset = Math.max(offset, at);
-    const { toolCallId, toolId, invocationMessage, pastTenseMessage, isConfirmed, isComplete, command, language, resultError } = part;
+    const {
+      toolCallId,
+      toolId,
+      invocationMessage,
+      pastTenseMessage,
+      isConfirmed,
+      isComplete,
+      command,
+      language,
+      resultError,
+    } = part;
     const matchesApproval = approval && toolCallId === approval.toolCallId;
     const pending = turn.status === "running" && isComplete === false;
     if (matchesApproval && !approval.decision && !approval.questions) {
       parts.push({
-        kind: "vchApproval", approvals: `/api/harness/sessions/${id}/approvals`, toolId, toolCallId, invocationMessage, approval,
+        kind: "vchApproval",
+        approvals: `/api/harness/sessions/${id}/approvals`,
+        toolId,
+        toolCallId,
+        invocationMessage,
+        approval,
       });
     } else {
       parts.push({
-        kind: "toolInvocationSerialized", toolCallId, toolId, invocationMessage,
+        kind: "toolInvocationSerialized",
+        toolCallId,
+        toolId,
+        invocationMessage,
         pastTenseMessage: pending ? undefined : pastTenseMessage,
-        isComplete: !pending, isConfirmed: { type: isConfirmed ?? (matchesApproval && approval.decision === "skip" ? 5 : 1) },
+        isComplete: !pending,
+        isConfirmed: {
+          type:
+            isConfirmed ??
+            (matchesApproval && approval.decision === "skip" ? 5 : 1),
+        },
         resultError,
-        toolSpecificData: typeof command === "string" ? terminal(command, language) : undefined,
+        toolSpecificData:
+          typeof command === "string" ? terminal(command, language) : undefined,
       });
       if (matchesApproval && !approval.decision)
-        parts.push({ kind: "vchQuestions", approvals: `/api/harness/sessions/${id}/approvals`, approval });
+        parts.push({
+          kind: "vchQuestions",
+          approvals: `/api/harness/sessions/${id}/approvals`,
+          approval,
+        });
     }
   }
   // A running tool row shows the progress itself; text after it would fold it into the step group.
   const last = parts.at(-1);
-  const busy = turn.response.length === offset && last?.kind === "toolInvocationSerialized" && !last.isComplete;
-  markdown(turn.response.slice(offset) + (approval && !approval.decision || busy ? "" : note));
+  const busy =
+    turn.response.length === offset &&
+    last?.kind === "toolInvocationSerialized" &&
+    !last.isComplete;
+  markdown(
+    turn.response.slice(offset) +
+      ((approval && !approval.decision) || busy ? "" : note),
+  );
   return parts;
 }
 
@@ -398,23 +635,50 @@ export function restoreHarnessTools(id, turn, note) {
  * @param {any} part @param {any} Tool @param {{fetch: typeof fetch, location: {origin: string}}} [env]
  * @param {any} [Carousel] the workbench's question card class
  */
-export function reviveHarnessApproval(part, Tool, env = globalThis, Carousel = undefined) {
+export function reviveHarnessApproval(
+  part,
+  Tool,
+  env = globalThis,
+  Carousel = undefined,
+) {
   if (part.kind === "vchQuestions") {
     const { approvals, approval } = part;
     if (!Carousel)
-      return { kind: "markdownContent", content: { value: "*Answer the questions in the window that runs this reply.*", isTrusted: false } };
+      return {
+        kind: "markdownContent",
+        content: {
+          value: "*Answer the questions in the window that runs this reply.*",
+          isTrusted: false,
+        },
+      };
     // No resolveId: the card belongs to this transcript only; its answer goes to the hub.
-    const card = new Carousel(approval.questions, true, undefined, undefined, false,
-      approval.message ? { value: approval.message, isTrusted: false } : undefined);
+    const card = new Carousel(
+      approval.questions,
+      true,
+      undefined,
+      undefined,
+      false,
+      approval.message
+        ? { value: approval.message, isTrusted: false }
+        : undefined,
+    );
     // Mirrored replies show as complete here; the patched widget keeps a remote card answerable anyway.
     card.vchRemote = true;
     void card.completion.p.then(async ({ answers } = {}) => {
       try {
-        const response = await env.fetch(new URL(`${approvals}/${approval.id}`, env.location.origin), {
-          method: "POST",
-          headers: { "content-type": "application/json", "x-vch-request": "1" },
-          body: JSON.stringify(answers ? { decision: "accept", answers } : { decision: "skip" }),
-        });
+        const response = await env.fetch(
+          new URL(`${approvals}/${approval.id}`, env.location.origin),
+          {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "x-vch-request": "1",
+            },
+            body: JSON.stringify(
+              answers ? { decision: "accept", answers } : { decision: "skip" },
+            ),
+          },
+        );
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
       } catch (error) {
         console.warn("Code Hub could not send the answers:", error);
@@ -424,24 +688,53 @@ export function reviveHarnessApproval(part, Tool, env = globalThis, Carousel = u
   }
   if (part.kind !== "vchApproval") return part;
   const { approvals, toolId, toolCallId, invocationMessage, approval } = part;
-  const tool = new Tool({
-    invocationMessage,
-    confirmationMessages: { title: approval.title, message: { value: approval.message ?? "", isTrusted: false } },
-    toolSpecificData: typeof approval.command === "string" ? {
-      kind: "terminal", commandLine: { original: approval.command }, language: approval.language, editable: false,
-    } : undefined,
-  }, { id: toolId, displayName: invocationMessage, source: { type: "internal", label: "Agent Hub" } }, toolCallId, undefined, {});
+  const tool = new Tool(
+    {
+      invocationMessage,
+      confirmationMessages: {
+        title: approval.title,
+        message: { value: approval.message ?? "", isTrusted: false },
+      },
+      toolSpecificData:
+        typeof approval.command === "string"
+          ? {
+              kind: "terminal",
+              commandLine: { original: approval.command },
+              language: approval.language,
+              editable: false,
+            }
+          : undefined,
+    },
+    {
+      id: toolId,
+      displayName: invocationMessage,
+      source: { type: "internal", label: "Agent Hub" },
+    },
+    toolCallId,
+    undefined,
+    {},
+  );
   tool.vchApprovalId = approval.id;
   let submitting = false;
   tool.state.get().confirm = async (reason) => {
-    if (submitting || (reason.type !== 4 && reason.type !== 5) || reason.selectedButton) return;
+    if (
+      submitting ||
+      (reason.type !== 4 && reason.type !== 5) ||
+      reason.selectedButton
+    )
+      return;
     submitting = true;
     try {
-      const response = await env.fetch(new URL(`${approvals}/${approval.id}`, env.location.origin), {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-vch-request": "1" },
-        body: JSON.stringify({ decision: reason.type === 4 ? "accept" : "skip" }),
-      });
+      const response = await env.fetch(
+        new URL(`${approvals}/${approval.id}`, env.location.origin),
+        {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-vch-request": "1" },
+          body: JSON.stringify({
+            decision: reason.type === 4 ? "accept" : "skip",
+          }),
+        },
+      );
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
     } catch (error) {
       console.warn("Code Hub could not send the tool decision:", error);
@@ -463,40 +756,98 @@ export function reviveHarnessApproval(part, Tool, env = globalThis, Carousel = u
  * @param {Function} revive `reviveHarnessApproval`
  * @param {any} [env]
  */
-export function adoptLiveResponse(model, data, state, Tool, Carousel, revive, env = globalThis) {
+export function adoptLiveResponse(
+  model,
+  data,
+  state,
+  Tool,
+  Carousel,
+  revive,
+  env = globalThis,
+) {
   const running = state.value === 0 || state.value === 4;
   const resource = model.sessionResource;
   let id = "";
-  if (resource?.scheme === "vscode-chat-session" && resource.authority === "local")
-    try { const b64 = String(resource.path).replace(/^\//, "").replace(/-/g, "+").replace(/_/g, "/"); id = env.atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4)); } catch { /* not a local session id */ }
+  if (
+    resource?.scheme === "vscode-chat-session" &&
+    resource.authority === "local"
+  )
+    try {
+      const b64 = String(resource.path)
+        .replace(/^\//, "")
+        .replace(/-/g, "+")
+        .replace(/_/g, "/");
+      id = env.atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4));
+    } catch {
+      /* not a local session id */
+    }
   const live = id ? env.__vchChatLive?.get(id) : undefined;
   const used = (part) => {
-    if (part && typeof part === "object" && (part.kind === "questionCarousel" || part.kind === "planReview")) part.isUsed = true;
+    if (
+      part &&
+      typeof part === "object" &&
+      (part.kind === "questionCarousel" || part.kind === "planReview")
+    )
+      part.isUsed = true;
     return part;
   };
   if (!running || !live?.requestId || live.requestId !== data.requestId) {
     for (const part of data.response ?? []) used(part);
     return running ? { value: 2, completedAt: Date.now() } : state;
   }
-  const text = (value) => (typeof value === "string" ? value : typeof value?.value === "string" ? value.value : "");
-  const approval = live.approval && !live.approval.decision ? live.approval : undefined;
+  const text = (value) =>
+    typeof value === "string"
+      ? value
+      : typeof value?.value === "string"
+        ? value.value
+        : "";
+  const approval =
+    live.approval && !live.approval.decision ? live.approval : undefined;
   const approvals = `/api/chat/live/${id}/approvals`;
   data.response = (data.response ?? []).map((part) => {
     if (!part || typeof part !== "object") return part;
     if (part.kind === "toolInvocationSerialized") {
-      if (approval && !approval.questions && part.toolCallId === approval.toolCallId)
-        return revive({
-          kind: "vchApproval", approvals, toolId: part.toolId, toolCallId: part.toolCallId,
-          invocationMessage: text(part.invocationMessage), approval,
-        }, Tool, env, Carousel);
+      if (
+        approval &&
+        !approval.questions &&
+        part.toolCallId === approval.toolCallId
+      )
+        return revive(
+          {
+            kind: "vchApproval",
+            approvals,
+            toolId: part.toolId,
+            toolCallId: part.toolCallId,
+            invocationMessage: text(part.invocationMessage),
+            approval,
+          },
+          Tool,
+          env,
+          Carousel,
+        );
       // A tool still waiting or running is saved as complete; show it in progress.
-      return part.summary?.kind === "incomplete" ? { ...part, isComplete: false, pastTenseMessage: undefined } : part;
+      return part.summary?.kind === "incomplete"
+        ? { ...part, isComplete: false, pastTenseMessage: undefined }
+        : part;
     }
-    if (part.kind === "questionCarousel" && !part.isUsed && approval?.questions && part.resolveId === approval.toolCallId)
-      return revive({ kind: "vchQuestions", approvals, approval }, Tool, env, Carousel);
+    if (
+      part.kind === "questionCarousel" &&
+      !part.isUsed &&
+      approval?.questions &&
+      part.resolveId === approval.toolCallId
+    )
+      return revive(
+        { kind: "vchQuestions", approvals, approval },
+        Tool,
+        env,
+        Carousel,
+      );
     return used(part);
   });
-  data.response.push({ kind: "markdownContent", content: { value: "\n\n*Replying on another device…*", isTrusted: false } });
+  data.response.push({
+    kind: "markdownContent",
+    content: { value: "\n\n*Replying on another device…*", isTrusted: false },
+  });
   return { value: 1, completedAt: Date.now() };
 }
 
@@ -510,7 +861,11 @@ export function adoptLiveResponse(model, data, state, Tool, Carousel, revive, en
  * @param {Pick<typeof globalThis, "setInterval" | "clearInterval" | "setTimeout" | "clearTimeout">} [timers]
  * @param {any} [env] `fetch`, `location`, `atob` and the shared `__vchChatLive` cache; without `location`, no live state
  */
-export function installLiveChat(service, timers = globalThis, env = globalThis) {
+export function installLiveChat(
+  service,
+  timers = globalThis,
+  env = globalThis,
+) {
   const store = service._chatSessionStore;
   const files = store.fileService;
   const state = { pending: new Map(), running: new Set(), again: new Set() };
@@ -520,7 +875,8 @@ export function installLiveChat(service, timers = globalThis, env = globalThis) 
   /** @type {Set<string>} request IDs this window ran */
   const ran = new Set();
   // `requestInProgress` is false while a reply waits for a confirmation; `hasActiveRequest` is not.
-  const active = (model) => !!(model.hasActiveRequest?.get() ?? model.requestInProgress.get());
+  const active = (model) =>
+    !!(model.hasActiveRequest?.get() ?? model.requestInProgress.get());
   const usable = (model) =>
     service._sessionModels.get(model.sessionResource) === model &&
     !active(model) &&
@@ -530,19 +886,42 @@ export function installLiveChat(service, timers = globalThis, env = globalThis) 
   const live = (env.__vchChatLive ??= new Map());
   const origin = env.location?.origin;
   const localId = (resource) => {
-    if (!origin || resource?.scheme !== "vscode-chat-session" || resource.authority !== "local") return;
+    if (
+      !origin ||
+      resource?.scheme !== "vscode-chat-session" ||
+      resource.authority !== "local"
+    )
+      return;
     try {
-      const b64 = String(resource.path).replace(/^\//, "").replace(/-/g, "+").replace(/_/g, "/");
+      const b64 = String(resource.path)
+        .replace(/^\//, "")
+        .replace(/-/g, "+")
+        .replace(/_/g, "/");
       const id = env.atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4));
-      return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id) ? id : undefined;
+      return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
+        id,
+      )
+        ? id
+        : undefined;
     } catch {
       return undefined;
     }
   };
   const hub = (path, body) =>
-    env.fetch(new URL(`/api/chat/live/${path}`, origin), body === undefined
-      ? { cache: "no-store", credentials: "same-origin" }
-      : { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", "x-vch-request": "1" }, body: JSON.stringify(body) });
+    env.fetch(
+      new URL(`/api/chat/live/${path}`, origin),
+      body === undefined
+        ? { cache: "no-store", credentials: "same-origin" }
+        : {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+              "content-type": "application/json",
+              "x-vch-request": "1",
+            },
+            body: JSON.stringify(body),
+          },
+    );
   /** Reads the hub's live state; true when it differs from what this window last applied. */
   const readLive = async (model) => {
     const id = localId(model.sessionResource);
@@ -582,8 +961,11 @@ export function installLiveChat(service, timers = globalThis, env = globalThis) 
       if (data) {
         const previous = model._requests;
         model.dataSerializer = data.serializer;
-        model._requests = data.value.requests.map((request) => model._deserializeRequest(request));
-        if (model.customTitle !== data.value.customTitle) model.setCustomTitle(data.value.customTitle);
+        model._requests = data.value.requests.map((request) =>
+          model._deserializeRequest(request),
+        );
+        if (model.customTitle !== data.value.customTitle)
+          model.setCustomTitle(data.value.customTitle);
         model._onDidChange.fire({ kind: "initialize", model });
         for (const request of previous) request.response?.dispose();
         // Loading marks a reply another client is still streaming as cancelled. That is a view of
@@ -591,7 +973,10 @@ export function installLiveChat(service, timers = globalThis, env = globalThis) 
         data.serializer?.createInitial?.(model);
       }
     } catch (error) {
-      service.logService.debug("Vistta Code Hub: live chat refresh failed", error);
+      service.logService.debug(
+        "Vistta Code Hub: live chat refresh failed",
+        error,
+      );
     }
   };
 
@@ -630,30 +1015,48 @@ export function installLiveChat(service, timers = globalThis, env = globalThis) 
   const saved = new WeakMap();
   const save = (model) => {
     const running = active(model);
-    const response = running ? model.getRequests?.().at(-1)?.response : undefined;
+    const response = running
+      ? model.getRequests?.().at(-1)?.response
+      : undefined;
     const progress = response
       ? `|${response.response?.value?.length ?? 0}|${String(response.response ?? "").length}|${!!response.isPendingConfirmation?.get?.()}`
       : "";
     const signature = `${model.getRequests?.().length ?? 0}|${running}${progress}`;
     const last = saved.get(model);
     saved.set(model, signature);
-    if (last === undefined || last === signature || service._saveModelsEnabled === false) return;
-    if (service.shouldStoreSession && !service.shouldStoreSession(model)) return;
-    store.storeSessions?.([model])?.catch?.((error) => service.logService.debug("Vistta Code Hub: chat save failed", error));
+    if (
+      last === undefined ||
+      last === signature ||
+      service._saveModelsEnabled === false
+    )
+      return;
+    if (service.shouldStoreSession && !service.shouldStoreSession(model))
+      return;
+    store
+      .storeSessions?.([model])
+      ?.catch?.((error) =>
+        service.logService.debug("Vistta Code Hub: chat save failed", error),
+      );
   };
   const heartbeat = (model) => {
     const id = localId(model.sessionResource);
     if (!id) return;
-    const request = active(model) ? model.getRequests?.().at(-1)?.id : undefined;
+    const request = active(model)
+      ? model.getRequests?.().at(-1)?.id
+      : undefined;
     const last = beats.get(id);
     if (request) {
       if (last?.requestId === request && Date.now() - last.at < 10_000) return;
       beats.set(id, { requestId: request, at: Date.now() });
       ran.add(request);
-      void hub(`${id}/heartbeat`, { requestId: request }).catch(() => undefined);
+      void hub(`${id}/heartbeat`, { requestId: request }).catch(
+        () => undefined,
+      );
     } else if (last) {
       beats.delete(id);
-      void hub(`${id}/end`, { requestId: last.requestId }).catch(() => undefined);
+      void hub(`${id}/end`, { requestId: last.requestId }).catch(
+        () => undefined,
+      );
     }
   };
   // A reply running in another window is shown read-only here; sending into it would fork the session log.
@@ -663,8 +1066,11 @@ export function installLiveChat(service, timers = globalThis, env = globalThis) 
       const id = localId(resource);
       const model = id && service._sessionModels.get(resource);
       if (model && live.get(id)?.requestId && !active(model)) {
-        const reason = "A reply is running on another device. Send your message when it finishes.";
-        void service.commandService?.executeCommand("codeHub.notify", reason).catch(() => undefined);
+        const reason =
+          "A reply is running on another device. Send your message when it finishes.";
+        void service.commandService
+          ?.executeCommand("codeHub.notify", reason)
+          .catch(() => undefined);
         return Promise.resolve({ kind: "rejected", reason });
       }
       return send.call(this, resource, ...rest);
@@ -682,13 +1088,18 @@ export function installLiveChat(service, timers = globalThis, env = globalThis) 
 function capture(source, pattern, label) {
   const match = pattern.exec(source);
   if (!match) throw new Error(`workbench anchor not found: ${label}`);
-  if (pattern.exec(source.slice(match.index + match[0].length))) throw new Error(`workbench anchor is ambiguous: ${label}`);
+  if (pattern.exec(source.slice(match.index + match[0].length)))
+    throw new Error(`workbench anchor is ambiguous: ${label}`);
   return match;
 }
 
 function replaceOnce(source, pattern, label, replacement) {
   const match = capture(source, pattern, label);
-  return source.slice(0, match.index) + replacement(match) + source.slice(match.index + match[0].length);
+  return (
+    source.slice(0, match.index) +
+    replacement(match) +
+    source.slice(match.index + match[0].length)
+  );
 }
 
 /**
@@ -708,7 +1119,11 @@ export function patchWorkbench(source, { onSkip } = {}) {
     /this\.storageRoot=[\w$]+\?([\w$]+)\(this\.userDataProfilesService\.defaultProfile\.globalStorageHome,"emptyWindowChatSessions"\)/,
     "storageRoot",
   );
-  const [, buffer] = capture(source, /await this\.fileService\.writeFile\([\w$]+\.flat,([\w$]+)\.fromString\(/, "VSBuffer");
+  const [, buffer] = capture(
+    source,
+    /await this\.fileService\.writeFile\([\w$]+\.flat,([\w$]+)\.fromString\(/,
+    "VSBuffer",
+  );
 
   const methods =
     `vchIndexUri(){return ${joinPath}(this.storageRoot,${JSON.stringify(SHARED_INDEX_FILE)})}` +
@@ -736,9 +1151,15 @@ export function patchWorkbench(source, { onSkip } = {}) {
     out,
     /async getIndex\(\)\{return this\.storeQueue\.queue\(async\(\)=>this\.internalGetIndex\(\)\.entries\)\}/,
     "getIndex",
-    () => "async getIndex(){return this.storeQueue.queue(async()=>(await this.vchSync(),this.internalGetIndex().entries))}",
+    () =>
+      "async getIndex(){return this.storeQueue.queue(async()=>(await this.vchSync(),this.internalGetIndex().entries))}",
   );
-  out = replaceOnce(out, /async flushIndex\(\)\{/, "flushIndex", ([all]) => `${all}await this.vchSync();`);
+  out = replaceOnce(
+    out,
+    /async flushIndex\(\)\{/,
+    "flushIndex",
+    ([all]) => `${all}await this.vchSync();`,
+  );
   out = replaceOnce(
     out,
     /async internalDeleteSession\(([\w$]+)\)\{/,
@@ -822,7 +1243,8 @@ export function patchWorkbench(source, { onSkip } = {}) {
       current,
       /if\(!await ([\w$]+)\.executeCommand\(([\w$]+),\{telemetrySource:"scm"\}\)\)return;let ([\w$]+)=([\w$]+)\.defaultChatAgent\?\.generateCommitMessageCommand;/,
       "SCM commit generation setup",
-      ([, , , command, product]) => `let ${command}=${product}.defaultChatAgent?.generateCommitMessageCommand;`,
+      ([, , , command, product]) =>
+        `let ${command}=${product}.defaultChatAgent?.generateCommitMessageCommand;`,
     ),
   );
   // Own model providers (BYOK) are always allowed, so Manage Models never depends on a GitHub entitlement.
@@ -842,7 +1264,8 @@ export function patchWorkbench(source, { onSkip } = {}) {
         ),
       ].map((match) => match[1]),
     );
-    if (icons.size !== 1) throw new Error("workbench anchor not found: manage models icon");
+    if (icons.size !== 1)
+      throw new Error("workbench anchor not found: manage models icon");
     const [icon] = icons;
     return replaceOnce(
       current,
@@ -858,7 +1281,8 @@ export function patchWorkbench(source, { onSkip } = {}) {
       current,
       /deprecation:([\w$]+)\.deprecation,when:\1\.when,/,
       "deprecated model providers",
-      ([, vendor]) => `deprecation:${vendor}.deprecation,when:${vendor}.deprecation?"false":${vendor}.when,`,
+      ([, vendor]) =>
+        `deprecation:${vendor}.deprecation,when:${vendor}.deprecation?"false":${vendor}.when,`,
     ),
   );
   // Chat never needs GitHub setup: only disabled AI or an untrusted workspace stop a request.
@@ -867,7 +1291,8 @@ export function patchWorkbench(source, { onSkip } = {}) {
       current,
       /function ([\w$]+)\(([\w$]+)\)\{return!\2\.completed&&!\2\.hasByokModels\|\|\2\.disabled\|\|\2\.untrusted\|\|[^}]*\}/,
       "chat setup requirement",
-      ([, name, arg]) => `function ${name}(${arg}){return!!${arg}.disabled||!!${arg}.untrusted}`,
+      ([, name, arg]) =>
+        `function ${name}(${arg}){return!!${arg}.disabled||!!${arg}.untrusted}`,
     ),
   );
   // The built-in chat extension provides the chat agents for own models, so a new profile must not disable it before setup.
@@ -876,7 +1301,8 @@ export function patchWorkbench(source, { onSkip } = {}) {
       current,
       /let ([\w$]+)=this\.chatEntitlementService\.context;if\(\1\)if\(\1\.value\.state\.completed\)/,
       "chat extension enablement",
-      ([all, context]) => all.replace(`if(${context}.value.state.completed)`, "if(!0)"),
+      ([all, context]) =>
+        all.replace(`if(${context}.value.state.completed)`, "if(!0)"),
     ),
   );
   optional("Agent Hub picker icon", (current) => {
@@ -884,7 +1310,8 @@ export function patchWorkbench(source, { onSkip } = {}) {
       current,
       /_getSessionIcon\(([\w$]+)\)\{(?=let [\w$]+=[\w$]+\(\1\.type\);)/,
       "session picker icon",
-      ([all, item]) => `${all}if(${item}.type===${JSON.stringify(HARNESS_TYPE)})return;`,
+      ([all, item]) =>
+        `${all}if(${item}.type===${JSON.stringify(HARNESS_TYPE)})return;`,
     );
     return replaceOnce(
       next,
@@ -925,7 +1352,8 @@ export function patchWorkbench(source, { onSkip } = {}) {
       current,
       /(this\.history=\[\],this\._proxy=[\w$]+,this\._providerHandle=[\w$]+,this\._logService=[\w$]+,this\._dialogService=[\w$]+)\}get options\(\)/,
       "harness session constructor",
-      ([, body]) => `${body};(${installHarnessLive.toString()})(this,${emitter},globalThis,${restoreHarnessTools.toString()})}get options()`,
+      ([, body]) =>
+        `${body};(${installHarnessLive.toString()})(this,${emitter},globalThis,${restoreHarnessTools.toString()})}get options()`,
     );
     next = replaceOnce(
       next,
@@ -945,13 +1373,15 @@ export function patchWorkbench(source, { onSkip } = {}) {
       next,
       /\b([\w$]+)=this\.configurationService\.getValue\([\w$]+\.EnableAutoApprove\)===!0&&\(![\w$]+\|\|[\w$]+\.autoApproveRuleResolvable===!0\)/,
       "remote approval is once-only",
-      ([all, flag]) => `${flag}=!this.toolInvocation.vchApprovalId&&${all.slice(flag.length + 1)}`,
+      ([all, flag]) =>
+        `${flag}=!this.toolInvocation.vchApprovalId&&${all.slice(flag.length + 1)}`,
     );
     next = replaceOnce(
       next,
       /(\*_applyHistorySteps\([\w$,]+\)\{[^{}]{0,40}for\(let [\w$]+ of [\w$]+\)\{[^{}]*\{[^{}]*\}for\(let ([\w$]+) of [\w$]+\.parts\)yield,this\._lastRequest&&this\._model\.acceptResponseProgress\(this\._lastRequest,)\2\)/,
       "restore native terminal approval",
-      ([, before, part]) => `${before}this._model.sessionResource.scheme==="vistta-harness"?(${reviveHarnessApproval.toString()})(${part},${tool},globalThis,${carousel}):${part})`,
+      ([, before, part]) =>
+        `${before}this._model.sessionResource.scheme==="vistta-harness"?(${reviveHarnessApproval.toString()})(${part},${tool},globalThis,${carousel}):${part})`,
     );
     return replaceOnce(
       next,
@@ -987,7 +1417,9 @@ export function patchWorkbench(source, { onSkip } = {}) {
       current,
       /let ([\w$]+)=!!this\._context&&[\w$]+\(this\._context\.element\)&&this\._context\.element\.isComplete;if\(([\w$]+)\.isUsed\|\|\1\)\{this\._isSkipped=!0,this\.domNode\.classList\.add\("chat-question-carousel-used"\)/,
       "remote question card",
-      ([all, complete, card]) => all.replace(`.isComplete;`, `.isComplete&&!${card}.vchRemote;`),
+      // @ts-ignore
+      ([all, complete, card]) =>
+        all.replace(`.isComplete;`, `.isComplete&&!${card}.vchRemote;`),
     ),
   );
   // "Continue In" offers only built-in agents; let an open conversation continue in the harness,
@@ -997,7 +1429,8 @@ export function patchWorkbench(source, { onSkip } = {}) {
       current,
       /function ([\w$]+)\(([\w$]+)\)\{(switch\(\2\)\{case ([\w$]+)\.Local:return!1;case \4\.Background:case \4\.Cloud:case \4\.AgentHostCopilot:return!0;)/,
       "harness handoff target",
-      ([, name, type, body]) => `function ${name}(${type}){if(${type}===${JSON.stringify(HARNESS_TYPE)})return!0;${body}`,
+      ([, name, type, body]) =>
+        `function ${name}(${type}){if(${type}===${JSON.stringify(HARNESS_TYPE)})return!0;${body}`,
     );
     next = replaceOnce(
       next,
@@ -1064,7 +1497,8 @@ export function patchWorkbench(source, { onSkip } = {}) {
       current,
       /(this\.ID="workbench\.action\.chat\.openPermissionPicker"\}[\s\S]{0,600}?([\w$]+)\.or\(([\w$]+)\.lockedToCodingAgent\.negate\(\),\3\.lockedCodingAgentId\.isEqualTo\([\w$.]+\))\)/,
       "harness permission picker visibility",
-      ([, before, , keys]) => `${before},${keys}.agentSessionType.isEqualTo(${JSON.stringify(HARNESS_TYPE)}))`,
+      ([, before, , keys]) =>
+        `${before},${keys}.agentSessionType.isEqualTo(${JSON.stringify(HARNESS_TYPE)}))`,
     ),
   );
   return out;
@@ -1076,7 +1510,11 @@ export function patchWorkbench(source, { onSkip } = {}) {
  * @param {string} localAuthority loopback `host:port` every client hashes storage as
  * @param {import("../core/logger.js").Logger} logger
  */
-export function createWorkbenchLoader(runtimeDirectory, localAuthority, logger) {
+export function createWorkbenchLoader(
+  runtimeDirectory,
+  localAuthority,
+  logger,
+) {
   let cached;
   return () => {
     const file = path.join(runtimeDirectory, WORKBENCH_FILE);
@@ -1089,13 +1527,19 @@ export function createWorkbenchLoader(runtimeDirectory, localAuthority, logger) 
     let patched = false;
     try {
       const skipped = [];
-      body = `window.__vchLocalAuthority=${JSON.stringify(localAuthority)};\n${patchWorkbench(source, {
-        onSkip: (label) => skipped.push(label),
-      })}`;
+      body = `window.__vchLocalAuthority=${JSON.stringify(localAuthority)};\n${patchWorkbench(
+        source,
+        {
+          onSkip: (label) => skipped.push(label),
+        },
+      )}`;
       patched = true;
       logger.info("app", "IDE workbench patched: shared chat sessions");
       if (skipped.length)
-        logger.warn("app", `Chat UI tweaks not available in this code-server version: ${skipped.join(", ")}`);
+        logger.warn(
+          "app",
+          `Chat UI tweaks not available in this code-server version: ${skipped.join(", ")}`,
+        );
     } catch (error) {
       logger.error(
         "app",
@@ -1103,7 +1547,12 @@ export function createWorkbenchLoader(runtimeDirectory, localAuthority, logger) 
       );
     }
     const buffer = Buffer.from(body);
-    cached = { stamp, body: buffer, etag: `"${createHash("sha256").update(buffer).digest("base64url")}"`, patched };
+    cached = {
+      stamp,
+      body: buffer,
+      etag: `"${createHash("sha256").update(buffer).digest("base64url")}"`,
+      patched,
+    };
     return cached;
   };
 }
